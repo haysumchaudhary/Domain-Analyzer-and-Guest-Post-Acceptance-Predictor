@@ -1,0 +1,150 @@
+{
+  "total_test_samples": 480,
+  "total_test_errors": 69,
+  "worst_50_analyzed": 50,
+  "cause_groups": [
+    {
+      "cause_group": "Genuinely ambiguous borderline pitch",
+      "count": 7,
+      "mean_severity": 0.628,
+      "mean_word_count": 456.714,
+      "mean_promo_links": 1.571
+    },
+    {
+      "cause_group": "Short-form high-authority exception",
+      "count": 14,
+      "mean_severity": 0.773,
+      "mean_word_count": 346.143,
+      "mean_promo_links": 1.071
+    },
+    {
+      "cause_group": "Stochastic editorial disagreement / label noise",
+      "count": 29,
+      "mean_severity": 0.852,
+      "mean_word_count": 561.379,
+      "mean_promo_links": 1.069
+    }
+  ],
+  "sample_cases": [
+    {
+      "title": "The Complete Observability Pipelines Checklist for Sustainable Opentelemetry Tracing",
+      "niche": "Technology & AI",
+      "word_count": 520,
+      "h2_count": 7,
+      "promotional_backlinks": 1,
+      "keyword_density_pct": 5.769,
+      "y_true": 0,
+      "y_pred": 1,
+      "prob_accept": 0.985,
+      "cause_group": "Stochastic editorial disagreement / label noise"
+    },
+    {
+      "title": "Gut Microbiome Case Study: 7 Lessons From Scaling Dietary Fiber Diversity",
+      "niche": "Health & Lifestyle",
+      "word_count": 609,
+      "h2_count": 6,
+      "promotional_backlinks": 1,
+      "keyword_density_pct": 5.911,
+      "y_true": 0,
+      "y_pred": 1,
+      "prob_accept": 0.985,
+      "cause_group": "Stochastic editorial disagreement / label noise"
+    },
+    {
+      "title": "Technical Seo Audit Case Study: 7 Lessons From Scaling Core Web Vitals Crawl Budget",
+      "niche": "Digital Marketing & SEO",
+      "word_count": 329,
+      "h2_count": 3,
+      "promotional_backlinks": 2,
+      "keyword_density_pct": 8.207,
+      "y_true": 1,
+      "y_pred": 0,
+      "prob_accept": 0.02,
+      "cause_group": "Short-form high-authority exception"
+    },
+    {
+      "title": "The Complete Kubernetes Autoscaling Checklist for Sustainable Vertical Pod Rightsizing",
+      "niche": "Technology & AI",
+      "word_count": 658,
+      "h2_count": 6,
+      "promotional_backlinks": 0,
+      "keyword_density_pct": 5.775,
+      "y_true": 0,
+      "y_pred": 1,
+      "prob_accept": 0.977,
+      "cause_group": "Stochastic editorial disagreement / label noise"
+    },
+    {
+      "title": "Gut Microbiome Case Study: 6 Lessons From Scaling Dietary Fiber Diversity",
+      "niche": "Health & Lifestyle",
+      "word_count": 575,
+      "h2_count": 4,
+      "promotional_backlinks": 1,
+      "keyword_density_pct": 5.565,
+      "y_true": 0,
+      "y_pred": 1,
+      "prob_accept": 0.973,
+      "cause_group": "Stochastic editorial disagreement / label noise"
+    },
+    {
+      "title": "How to Master Observability Pipelines Through Opentelemetry Tracing: A Complete Field Guide",
+      "niche": "Technology & AI",
+      "word_count": 600,
+      "h2_count": 4,
+      "promotional_backlinks": 1,
+      "keyword_density_pct": 6.0,
+      "y_true": 0,
+      "y_pred": 1,
+      "prob_accept": 0.97,
+      "cause_group": "Stochastic editorial disagreement / label noise"
+    },
+    {
+      "title": "10 Proven Kubernetes Autoscaling Frameworks for Vertical Pod Rightsizing: CNCF Benchmark",
+      "niche": "Technology & AI",
+      "word_count": 658,
+      "h2_count": 4,
+      "promotional_backlinks": 1,
+      "keyword_density_pct": 5.775,
+      "y_true": 0,
+      "y_pred": 1,
+      "prob_accept": 0.967,
+      "cause_group": "Stochastic editorial disagreement / label noise"
+    },
+    {
+      "title": "Fraud Detection Case Study: 5 Lessons From Scaling Transaction Anomaly Scoring",
+      "niche": "Finance & FinTech",
+      "word_count": 549,
+      "h2_count": 5,
+      "promotional_backlinks": 1,
+      "keyword_density_pct": 5.464,
+      "y_true": 0,
+      "y_pred": 1,
+      "prob_accept": 0.967,
+      "cause_group": "Stochastic editorial disagreement / label noise"
+    },
+    {
+      "title": "Observability Pipelines Case Study: 10 Lessons From Scaling Opentelemetry Tracing",
+      "niche": "Technology & AI",
+      "word_count": 518,
+      "h2_count": 5,
+      "promotional_backlinks": 1,
+      "keyword_density_pct": 5.792,
+      "y_true": 0,
+      "y_pred": 1,
+      "prob_accept": 0.966,
+      "cause_group": "Stochastic editorial disagreement / label noise"
+    },
+    {
+      "title": "10 Proven Ergonomic Workspace Frameworks for Posture Mobility Routines: NIOSH Benchmark",
+      "niche": "Health & Lifestyle",
+      "word_count": 518,
+      "h2_count": 7,
+      "promotional_backlinks": 2,
+      "keyword_density_pct": 5.792,
+      "y_true": 0,
+      "y_pred": 1,
+      "prob_accept": 0.961,
+      "cause_group": "Stochastic editorial disagreement / label noise"
+    }
+  ]
+}

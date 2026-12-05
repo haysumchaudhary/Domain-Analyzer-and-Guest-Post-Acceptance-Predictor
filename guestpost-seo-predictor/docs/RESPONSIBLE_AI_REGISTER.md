@@ -1,0 +1,10 @@
+# Responsible AI Risk Register — GuestPostIQ
+
+| Risk | Question Addressed | Implemented Mitigation & Evidence |
+| :--- | :--- | :--- |
+| **Bias and fairness** | Which groups are present in the data, and does performance differ across them? | All five publisher niches (`Technology & AI`, `Digital Marketing & SEO`, `SaaS & Business`, `Finance & FinTech`, `Health & Lifestyle`) are balanced in the corpus and audited in `api/model_files/model_metadata.json` (`subgroup_fairness_audit`) with per-niche accuracy, Macro-F1, and ROC-AUC. |
+| **Privacy** | Does the system process personal data, and under what basis/retention? | Author email addresses, IP addresses, and personal contact info are explicitly excluded from `PredictRequest` and the `predictions` SQL table. Only article metrics and non-PII pitch metadata are logged for quality monitoring and retraining. |
+| **Governance** | Who owns the model, who may change it, and how is a change recorded? | Every trained model carries a semantic `model_version`, SHA-256 checksums (`/version`), and a `model_versions` database foreign key linking every logged prediction to the exact artefact that produced it. |
+| **Security** | Can the service be abused, and is it protected against malformed input? | Pydantic `PredictRequest` enforces strict length/range bounds (`422`), niche allow-lists and minimum word count checks return `400`, `/scrape-preview` restricts schemes to `http`/`https` with timeouts, and production CORS restricts origins via `ALLOWED_ORIGINS`. |
+| **Misinformation** | Can the output mislead, and is uncertainty communicated? | Confidence is surfaced as a labelled progress bar with verbal anchors; predictions with `< 65%` confidence trigger an explicit **Close Call Warning** recommending human editorial review, plus a permanent disclaimer footer. |
+| **Autonomy** | Is there a human in the loop for consequential decisions? | GuestPostIQ acts strictly as pre-editorial decision support. Close-call pitches and editorial rejections include human-readable diagnostic reasons and a `/feedback` correction endpoint (`correct_acceptance_label`) so editors override the model and feed retraining. |

@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: #efefef;
+  color: #0d0d10;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
