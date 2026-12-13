@@ -113,8 +113,10 @@ def test_api_predict_and_feedback_loop(client: TestClient) -> None:
     assert missing_fb.status_code == 404
 
 
-def test_api_evaluate_website(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    import website_analyzer
+def test_api_evaluate_website_and_manual_override(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import open_telemetry
 
     sample_html = (
         "<html><head><title>SaaS Engineering & AI Blog</title>"
@@ -127,26 +129,80 @@ def test_api_evaluate_website(client: TestClient, monkeypatch: pytest.MonkeyPatc
         "</body></html>"
     )
 
-    def fake_fetch(url: str, timeout: int = 5):
+    def fake_http_get(
+        url: str,
+        timeout: float = 4.5,
+        max_bytes: int = 350_000,
+        headers: dict[str, str] | None = None,
+    ):
         if "robots.txt" in url:
-            return 200, "User-agent: *\nSitemap: https://example.com/sitemap.xml\n", 15.0
+            return 200, {}, "User-agent: *\nSitemap: https://example.com/sitemap.xml\n", 15.0
         if "sitemap.xml" in url:
-            return 200, "<urlset><url><loc>https://example.com/a</loc></url></urlset>", 25.0
+            return (
+                200,
+                {},
+                "<urlset><url><loc>https://example.com/a</loc></url><url><loc>https://example.com/b</loc></url></urlset>",
+                25.0,
+            )
+        if "collinfo.json" in url:
+            return (
+                200,
+                {},
+                '[{"id":"CC-MAIN-2026-47","cdx-api":"https://index.commoncrawl.org/CC-MAIN-2026-47-index"}]',
+                18.0,
+            )
+        if "commoncrawl.org" in url:
+            ndjson = (
+                '{"url": "https://example.com/", "status": "200"}\n'
+                '{"url": "https://example.com/blog", "status": "200"}\n'
+                '{"url": "https://docs.example.com/", "status": "200"}\n'
+            )
+            return 200, {}, ndjson, 45.0
+        if "web.archive.org" in url:
+            if "limit=1" in url:
+                return 200, {}, '[["timestamp"],["20080115120000"]]', 30.0
+            return 200, {}, '[["timestamp"],["20261201000000"],["20261205000000"]]', 28.0
         if "rdap.org" in url:
-            return 200, '{"events":[{"eventAction":"registration","eventDate":"2018-01-10T00:00:00Z"}]}', 20.0
-        return 200, sample_html, 120.0
+            return (
+                200,
+                {},
+                '{"events":[{"eventAction":"registration","eventDate":"2008-01-10T00:00:00Z"}]}',
+                20.0,
+            )
+        if "tranco-list.eu" in url:
+            return 200, {}, '{"ranks":[{"rank":14500,"date":"2026-12-10"}]}', 18.0
+        return 200, {"strict-transport-security": "max-age=31536000"}, sample_html, 120.0
 
-    monkeypatch.setattr(website_analyzer, "_fetch_text", fake_fetch)
+    monkeypatch.setattr(open_telemetry, "_http_get", fake_http_get)
     res = client.post("/api/evaluate-website", json={"url": "example.com"})
     assert res.status_code == 200
     body = res.json()
     assert body["domain"] == "example.com"
-    assert 0 <= body["domain_authority"] <= 100
-    assert 0 <= body["domain_rating"] <= 100
-    assert body["estimated_monthly_traffic"] > 0
-    assert body["estimated_backlinks"] > 0
+    assert 0 <= body["calibrated_authority_score"] <= 100
+    assert body["indexed_pages_sitemap"] == 2
+    assert body["common_crawl"]["captures"] == 3
+    assert body["wayback"]["captures_30d"] == 2
+    assert body["rdap"]["available"] is True
+    assert body["tranco"]["rank"] == 14500
+    assert 0 <= body["spam_risk_score"] <= 100
     assert body["publisher_requirements"]["min_word_count"] >= 600
     assert len(body["website_checks"]) == 6
+    assert all("source" in chk for chk in body["website_checks"])
+
+    verified_res = client.post(
+        "/api/evaluate-website",
+        json={
+            "url": "example.com",
+            "manual_ahrefs_dr": 78,
+            "manual_semrush_as": 74,
+            "manual_organic_traffic": 24500,
+        },
+    )
+    assert verified_res.status_code == 200
+    verified = verified_res.json()
+    assert "Editor Verified Input" in verified["authority_source"]
+    assert verified["calibrated_authority_score"] == 76.0
+    assert verified["manual_organic_traffic"] == 24500
 
     bad_res = client.post("/api/evaluate-website", json={"url": "invalidhost"})
     assert bad_res.status_code == 400
@@ -166,7 +222,11 @@ def test_api_stats_and_drift(client: TestClient) -> None:
     stats_res = client.get("/api/stats")
     assert stats_res.status_code == 200
     assert stats_res.json()["total_predictions"] >= 1
+    assert stats_res.json()["total_domains_evaluated"] >= 1
 
     drift_res = client.get("/api/drift")
     assert drift_res.status_code == 200
-    assert "psi" in drift_res.json()
+    drift = drift_res.json()
+    assert "psi" in drift
+    assert "domain_psi" in drift
+    assert isinstance(drift["domain_retrain_recommended"], bool)

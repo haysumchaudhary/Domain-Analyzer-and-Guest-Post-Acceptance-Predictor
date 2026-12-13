@@ -1,27 +1,26 @@
 "use client";
 
-import type { TrafficPoint } from "@/lib/types";
+import type { TelemetryPoint } from "@/lib/types";
 
 interface StatsSplineChartProps {
-  points: TrafficPoint[];
+  points: TelemetryPoint[];
   unitSuffix?: string;
 }
 
 export default function StatsSplineChart({
   points,
-  unitSuffix = "K",
+  unitSuffix = "",
 }: StatsSplineChartProps) {
   const safePoints =
     points.length >= 2
       ? points
       : [
-          { label: "Mon", value: 1.2 },
-          { label: "Tue", value: 2.1 },
-          { label: "Wed", value: 3.4 },
-          { label: "Thu", value: 2.0 },
-          { label: "Fri", value: 4.2 },
-          { label: "Sat", value: 3.3 },
-          { label: "Sun", value: 2.6 },
+          { label: "Age", value: 45 },
+          { label: "Wayback", value: 60 },
+          { label: "CCrawl", value: 50 },
+          { label: "Sitemap", value: 70 },
+          { label: "Tech", value: 80 },
+          { label: "Score", value: 68 },
         ];
 
   const width = 420;
@@ -32,8 +31,8 @@ export default function StatsSplineChart({
   const plotW = width - padX * 2;
   const plotH = height - padTop - padBottom;
 
-  const maxVal = Math.max(...safePoints.map((p) => p.value), 1);
-  const yCeiling = maxVal * 1.2;
+  const maxVal = Math.max(...safePoints.map((p) => p.value), 10);
+  const yCeiling = Math.max(100, maxVal * 1.15);
 
   const coords = safePoints.map((pt, idx) => {
     const x = padX + (idx / Math.max(1, safePoints.length - 1)) * plotW;
@@ -41,7 +40,6 @@ export default function StatsSplineChart({
     return { x, y, ...pt };
   });
 
-  // Build smooth Catmull-Rom-like cubic Bezier path
   let pathD = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
   for (let i = 0; i < coords.length - 1; i++) {
     const curr = coords[i];
@@ -58,9 +56,8 @@ export default function StatsSplineChart({
         viewBox={`0 0 ${width} ${height}`}
         className="h-auto w-full select-none"
         role="img"
-        aria-label="Traffic and editorial screening statistics spline chart"
+        aria-label="Open telemetry signal index spline chart"
       >
-        {/* Horizontal subtle grid lines */}
         {[0.25, 0.5, 0.75, 1.0].map((frac) => {
           const gy = padTop + plotH * (1 - frac);
           return (
@@ -76,7 +73,6 @@ export default function StatsSplineChart({
           );
         })}
 
-        {/* Smooth black curve */}
         <path
           d={pathD}
           fill="none"
@@ -85,7 +81,6 @@ export default function StatsSplineChart({
           strokeLinecap="round"
         />
 
-        {/* Points, floating pill tooltips, and X labels */}
         {coords.map((pt) => (
           <g key={pt.label}>
             <circle
@@ -115,7 +110,7 @@ export default function StatsSplineChart({
                 fontWeight="700"
                 fill="#0D0D10"
               >
-                {pt.value}
+                {Math.round(pt.value)}
                 {unitSuffix}
               </text>
             </g>
@@ -126,7 +121,7 @@ export default function StatsSplineChart({
               fontSize="10.5"
               fill="#71717A"
             >
-              {pt.label.toLowerCase()}
+              {pt.label}
             </text>
           </g>
         ))}

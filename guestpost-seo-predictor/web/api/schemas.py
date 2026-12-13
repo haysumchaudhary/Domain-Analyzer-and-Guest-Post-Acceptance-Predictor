@@ -94,18 +94,58 @@ class ScrapePreviewResponse(BaseModel):
 
 class WebsiteEvalRequest(BaseModel):
     url: str = Field(..., min_length=3, max_length=300)
+    manual_ahrefs_dr: int | None = Field(default=None, ge=0, le=100)
+    manual_semrush_as: int | None = Field(default=None, ge=0, le=100)
+    manual_organic_traffic: int | None = Field(default=None, ge=0, le=1_000_000_000)
 
 
 class WebsiteCheckItem(BaseModel):
     check: str
     value: str
     status: Literal["pass", "warning", "fail"]
+    source: str
     detail: str
 
 
-class TrafficPoint(BaseModel):
+class TelemetryPoint(BaseModel):
     label: str
     value: float
+
+
+class CommonCrawlTelemetry(BaseModel):
+    available: bool
+    index_id: str
+    captures: int
+    unique_urls: int
+    subdomains: int
+    ok_200_ratio: float
+    note: str
+
+
+class WaybackTelemetry(BaseModel):
+    available: bool
+    first_seen: str | None
+    age_years: float | None
+    captures_30d: int
+
+
+class RdapTelemetry(BaseModel):
+    available: bool
+    registered_at: str | None
+    age_years: float | None
+
+
+class TrancoTelemetry(BaseModel):
+    available: bool
+    rank: int | None
+    date: str | None
+
+
+class OpenPageRankTelemetry(BaseModel):
+    available: bool
+    configured: bool
+    page_rank: float | None
+    global_rank: int | None
 
 
 class WebsiteEvalResponse(BaseModel):
@@ -113,19 +153,27 @@ class WebsiteEvalResponse(BaseModel):
     domain: str
     site_title: str
     detected_niche: str
-    signal_source: str
-    domain_authority: int
-    domain_rating: int
-    estimated_backlinks: int
-    estimated_backlinks_label: str
-    estimated_monthly_traffic: int
-    estimated_traffic_label: str
-    traffic_tier: str
-    spam_score_pct: int
-    domain_age_years: float | None
-    indexed_pages_est: int
+    http_status: int
+    html_reachable: bool
+    calibrated_authority_score: int
+    authority_tier: str
+    authority_source: str
+    spam_risk_score: int
+    indexed_pages_sitemap: int
+    has_sitemap: bool
+    has_robots: bool
+    has_hsts: bool
+    has_schema_jsonld: bool
     response_time_ms: int
     fit_verdict: str
+    common_crawl: CommonCrawlTelemetry
+    wayback: WaybackTelemetry
+    rdap: RdapTelemetry
+    tranco: TrancoTelemetry
+    open_pagerank: OpenPageRankTelemetry
+    manual_ahrefs_dr: int | None = None
+    manual_semrush_as: int | None = None
+    manual_organic_traffic: int | None = None
     publisher_requirements: TargetWebsiteRequirements
     website_checks: list[WebsiteCheckItem]
-    traffic_trend: list[TrafficPoint]
+    telemetry_series: list[TelemetryPoint]

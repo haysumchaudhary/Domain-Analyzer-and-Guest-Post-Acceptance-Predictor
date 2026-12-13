@@ -115,7 +115,7 @@ export default function PitchForm({
             </div>
             <div className="mt-0.5 text-xs font-bold text-[#0D0D10]">
               {activeWebsite
-                ? `${activeWebsite.domain} (DA ${activeWebsite.domain_authority} · DR ${activeWebsite.domain_rating})`
+                ? `${activeWebsite.domain} (Authority ${activeWebsite.calibrated_authority_score}/100 · ${activeWebsite.authority_tier})`
                 : "Standard Editorial Guidelines (Evaluate a website first to auto-tune)"}
             </div>
           </div>

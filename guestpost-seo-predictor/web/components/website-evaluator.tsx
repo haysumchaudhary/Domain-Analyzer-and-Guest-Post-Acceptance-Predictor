@@ -7,10 +7,13 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  Database,
+  FileText,
   Globe,
   Link2,
   Loader2,
   ShieldAlert,
+  SlidersHorizontal,
   TrendingUp,
   XCircle,
 } from "lucide-react";
@@ -23,12 +26,22 @@ interface WebsiteEvaluatorProps {
   onProceedToArticle: (site: WebsiteEvalResponse) => void;
 }
 
+function formatCompact(num: number): string {
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+  return String(num);
+}
+
 export default function WebsiteEvaluator({
   activeWebsite,
   onEvaluated,
   onProceedToArticle,
 }: WebsiteEvaluatorProps) {
   const [urlInput, setUrlInput] = useState(activeWebsite?.domain ?? "");
+  const [showManualInputs, setShowManualInputs] = useState(false);
+  const [manualDr, setManualDr] = useState("");
+  const [manualAs, setManualAs] = useState("");
+  const [manualTraffic, setManualTraffic] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +51,14 @@ export default function WebsiteEvaluator({
     setLoading(true);
     setError(null);
     try {
-      const data = await evaluateWebsite(urlInput.trim());
+      const data = await evaluateWebsite({
+        url: urlInput.trim(),
+        manual_ahrefs_dr: manualDr.trim() ? Number(manualDr) : null,
+        manual_semrush_as: manualAs.trim() ? Number(manualAs) : null,
+        manual_organic_traffic: manualTraffic.trim()
+          ? Number(manualTraffic)
+          : null,
+      });
       onEvaluated(data);
     } catch (err) {
       setError(
@@ -54,14 +74,27 @@ export default function WebsiteEvaluator({
       {/* Domain Input Card */}
       <form
         onSubmit={handleEvaluate}
-        className="rounded-2xl bg-[#F5F5F7] p-4 sm:p-5"
+        className="space-y-3 rounded-2xl bg-[#F5F5F7] p-4 sm:p-5"
       >
-        <label
-          htmlFor="website-domain-input"
-          className="mb-2 block text-xs font-semibold uppercase tracking-wide text-zinc-500"
-        >
-          Analyze Target Publisher Website
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label
+            htmlFor="website-domain-input"
+            className="text-xs font-semibold uppercase tracking-wide text-zinc-500"
+          >
+            Analyze Target Publisher Website (Open Telemetry)
+          </label>
+          <button
+            type="button"
+            onClick={() => setShowManualInputs((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0D0D10] shadow-sm transition hover:bg-zinc-100"
+          >
+            <SlidersHorizontal className="h-3 w-3" />
+            {showManualInputs
+              ? "Hide Ahrefs / Semrush Inputs"
+              : "Paste Verified Ahrefs / Semrush (Optional)"}
+          </button>
+        </div>
+
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <div className="relative flex-1">
             <Globe className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -72,7 +105,7 @@ export default function WebsiteEvaluator({
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
               disabled={loading}
-              placeholder="Enter domain or URL (e.g. techcrunch.com or https://example.com)"
+              placeholder="Enter domain or URL (e.g. techradar.com or smashingmagazine.com)"
               className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-10 pr-4 text-sm text-[#0D0D10] placeholder:text-zinc-400 focus:border-[#0D0D10] focus:outline-none disabled:opacity-60"
             />
           </div>
@@ -84,17 +117,76 @@ export default function WebsiteEvaluator({
             {loading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Scanning Site...
+                Querying Telemetry...
               </>
             ) : (
-              "Fetch Metrics"
+              "Evaluate Domain"
             )}
           </button>
         </div>
-        <p className="mt-2 text-[11px] text-zinc-500">
-          Automatically fetches live HTTPS, TTFB, RDAP domain age, sitemap index,
-          and link profile to estimate DA, DR, Backlinks, Traffic &amp; Guest-Post
-          Requirements.
+
+        {showManualInputs && (
+          <div className="grid grid-cols-1 gap-3 border-t border-zinc-200 pt-3 sm:grid-cols-3">
+            <div>
+              <label
+                htmlFor="manual_ahrefs_dr"
+                className="mb-1 block text-[11px] font-medium text-zinc-600"
+              >
+                Verified Ahrefs DR (0–100)
+              </label>
+              <input
+                id="manual_ahrefs_dr"
+                type="number"
+                min={0}
+                max={100}
+                value={manualDr}
+                onChange={(e) => setManualDr(e.target.value)}
+                placeholder="Optional"
+                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="manual_semrush_as"
+                className="mb-1 block text-[11px] font-medium text-zinc-600"
+              >
+                Verified Semrush AS (0–100)
+              </label>
+              <input
+                id="manual_semrush_as"
+                type="number"
+                min={0}
+                max={100}
+                value={manualAs}
+                onChange={(e) => setManualAs(e.target.value)}
+                placeholder="Optional"
+                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="manual_organic_traffic"
+                className="mb-1 block text-[11px] font-medium text-zinc-600"
+              >
+                Verified Monthly Organic Traffic
+              </label>
+              <input
+                id="manual_organic_traffic"
+                type="number"
+                min={0}
+                value={manualTraffic}
+                onChange={(e) => setManualTraffic(e.target.value)}
+                placeholder="Optional (e.g. 25000)"
+                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold"
+              />
+            </div>
+          </div>
+        )}
+
+        <p className="text-[11px] text-zinc-500">
+          100% free open telemetry: queries Common Crawl CDX, Wayback Machine
+          CDX, Public RDAP, Tranco Top-1M, XML Sitemaps, and optional
+          OpenPageRank. No fabricated traffic or backlink multipliers.
         </p>
       </form>
 
@@ -133,9 +225,9 @@ export default function WebsiteEvaluator({
             No Website Analyzed Yet
           </h3>
           <p className="mx-auto mt-1.5 max-w-md text-xs text-zinc-500">
-            Enter any publisher domain above to auto-detect Domain Authority
-            (DA), Domain Rating (DR), Referring Backlinks, Estimated Traffic,
-            Spam Risk, and exact Guest-Post Editorial Requirements.
+            Enter any publisher domain above to pull live Common Crawl captures,
+            Wayback archive age, RDAP registration, XML Sitemap page count,
+            Tranco popularity, and a calibrated 0–100 Publisher Authority Score.
           </p>
         </div>
       )}
@@ -146,16 +238,19 @@ export default function WebsiteEvaluator({
           {/* Site Header & Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F5F5F7] px-4 py-3.5">
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-sm font-bold text-[#0D0D10]">
                   {activeWebsite.domain}
                 </span>
                 <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700">
                   {activeWebsite.detected_niche}
                 </span>
+                <span className="rounded-full bg-[#0D0D10] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                  {activeWebsite.authority_tier}
+                </span>
               </div>
-              <p className="truncate text-[11px] text-zinc-500">
-                {activeWebsite.site_title} · {activeWebsite.signal_source}
+              <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+                {activeWebsite.site_title} · {activeWebsite.authority_source}
               </p>
             </div>
 
@@ -169,62 +264,111 @@ export default function WebsiteEvaluator({
             </button>
           </div>
 
-          {/* 4 Big Monochrome Stat Cards */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {/* 4 Transparent Verifiable Metric Cards with Explicit Source Badges */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-2xl bg-[#F5F5F7] p-4">
               <div className="text-[11px] font-medium text-zinc-500">
-                Domain Authority
+                Calibrated Authority
               </div>
-              <div className="mt-1 flex items-baseline gap-1.5">
+              <div className="mt-1 flex items-baseline gap-1">
                 <span className="text-3xl font-black text-[#0D0D10]">
-                  {activeWebsite.domain_authority}
+                  {activeWebsite.calibrated_authority_score}
                 </span>
                 <span className="text-xs font-semibold text-zinc-400">/100</span>
               </div>
+              <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                {activeWebsite.manual_ahrefs_dr !== null ||
+                activeWebsite.manual_semrush_as !== null
+                  ? "Source: Editor Verified Input"
+                  : activeWebsite.open_pagerank.available
+                  ? "Source: OpenPageRank + Model"
+                  : activeWebsite.tranco.rank
+                  ? "Source: Tranco + Calibrated Model"
+                  : "Estimated via Calibrated Model"}
+              </span>
             </div>
 
             <div className="rounded-2xl bg-[#F5F5F7] p-4">
               <div className="text-[11px] font-medium text-zinc-500">
-                Domain Rating
+                Indexed Pages (Sitemap)
               </div>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-3xl font-black text-[#0D0D10]">
-                  {activeWebsite.domain_rating}
+              <div className="mt-1 text-2xl font-black text-[#0D0D10]">
+                {activeWebsite.has_sitemap
+                  ? formatCompact(activeWebsite.indexed_pages_sitemap)
+                  : "None"}
+              </div>
+              <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                Source: Sitemap XML
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-[#F5F5F7] p-4">
+              <div className="text-[11px] font-medium text-zinc-500">
+                Common Crawl Presence
+              </div>
+              <div className="mt-1 text-2xl font-black text-[#0D0D10]">
+                {activeWebsite.common_crawl.available
+                  ? `${activeWebsite.common_crawl.captures} caps`
+                  : "N/A"}
+              </div>
+              <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                Source: Common Crawl
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-[#F5F5F7] p-4">
+              <div className="text-[11px] font-medium text-zinc-500">
+                Wayback Age &amp; Spam Risk
+              </div>
+              <div className="mt-1 text-2xl font-black text-[#0D0D10]">
+                {activeWebsite.wayback.age_years !== null
+                  ? `${activeWebsite.wayback.age_years}y`
+                  : activeWebsite.rdap.age_years !== null
+                  ? `${activeWebsite.rdap.age_years}y`
+                  : "New"}
+                <span className="ml-1.5 text-xs font-bold text-zinc-500">
+                  · {activeWebsite.spam_risk_score}% risk
                 </span>
-                <span className="text-xs font-semibold text-zinc-400">/100</span>
               </div>
-            </div>
-
-            <div className="rounded-2xl bg-[#F5F5F7] p-4">
-              <div className="text-[11px] font-medium text-zinc-500">
-                Est. Backlinks
-              </div>
-              <div className="mt-1 text-2xl font-black text-[#0D0D10]">
-                {activeWebsite.estimated_backlinks_label}
-              </div>
-              <div className="text-[11px] text-zinc-500">
-                Spam Risk: {activeWebsite.spam_score_pct}%
-              </div>
-            </div>
-
-            <div className="rounded-2xl bg-[#F5F5F7] p-4">
-              <div className="text-[11px] font-medium text-zinc-500">
-                Monthly Traffic
-              </div>
-              <div className="mt-1 text-2xl font-black text-[#0D0D10]">
-                {activeWebsite.estimated_traffic_label}
-              </div>
-              <div className="text-[11px] text-zinc-500">
-                {activeWebsite.traffic_tier} · {activeWebsite.fit_verdict}
-              </div>
+              <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                Source: Wayback CDX / RDAP
+              </span>
             </div>
           </div>
 
-          {/* Derived Target Website Requirements */}
+          {/* Optional Verified Third-Party Metrics Strip */}
+          {(activeWebsite.manual_ahrefs_dr !== null ||
+            activeWebsite.manual_semrush_as !== null ||
+            activeWebsite.manual_organic_traffic !== null) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-bold text-[#0D0D10]">
+                  Editor Verified Metrics:
+                </span>
+                {activeWebsite.manual_ahrefs_dr !== null && (
+                  <span>Ahrefs DR: {activeWebsite.manual_ahrefs_dr}</span>
+                )}
+                {activeWebsite.manual_semrush_as !== null && (
+                  <span>Semrush AS: {activeWebsite.manual_semrush_as}</span>
+                )}
+                {activeWebsite.manual_organic_traffic !== null && (
+                  <span>
+                    Organic Traffic:{" "}
+                    {activeWebsite.manual_organic_traffic.toLocaleString()}/mo
+                  </span>
+                )}
+              </div>
+              <span className="rounded-md bg-[#F5F5F7] px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                Source: Editor Verified Input
+              </span>
+            </div>
+          )}
+
+          {/* Derived Target Publisher Requirements */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wide text-[#0D0D10]">
-                Detected Publisher Requirements for Guest Articles
+                Calibrated Publisher Requirements for Guest Articles
               </h3>
               <span className="rounded-lg bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-semibold text-zinc-700">
                 {activeWebsite.fit_verdict}
@@ -258,7 +402,7 @@ export default function WebsiteEvaluator({
             </div>
           </div>
 
-          {/* Reference-Style Clean List Cards for Technical Signals */}
+          {/* Per-Metric Telemetry List with Explicit Data-Source Badges */}
           <div className="space-y-2.5">
             {activeWebsite.website_checks.map((item) => (
               <div
@@ -267,21 +411,32 @@ export default function WebsiteEvaluator({
               >
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
-                    {item.check.includes("Age") ? (
+                    {item.check.includes("Age") || item.check.includes("Wayback") ? (
                       <Clock className="h-4 w-4 text-[#0D0D10]" />
+                    ) : item.check.includes("Common Crawl") ? (
+                      <Database className="h-4 w-4 text-[#0D0D10]" />
+                    ) : item.check.includes("Sitemap") ? (
+                      <FileText className="h-4 w-4 text-[#0D0D10]" />
+                    ) : item.check.includes("Rank") ? (
+                      <TrendingUp className="h-4 w-4 text-[#0D0D10]" />
                     ) : item.check.includes("Link") ? (
                       <Link2 className="h-4 w-4 text-[#0D0D10]" />
-                    ) : item.check.includes("Crawl") ? (
-                      <TrendingUp className="h-4 w-4 text-[#0D0D10]" />
                     ) : (
                       <ShieldAlert className="h-4 w-4 text-[#0D0D10]" />
                     )}
                   </div>
                   <div>
-                    <div className="text-xs font-bold text-[#0D0D10]">
-                      {item.check}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-[#0D0D10]">
+                        {item.check}
+                      </span>
+                      <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                        {item.source}
+                      </span>
                     </div>
-                    <div className="text-[11px] text-zinc-500">{item.detail}</div>
+                    <div className="mt-0.5 text-[11px] text-zinc-500">
+                      {item.detail}
+                    </div>
                   </div>
                 </div>
 

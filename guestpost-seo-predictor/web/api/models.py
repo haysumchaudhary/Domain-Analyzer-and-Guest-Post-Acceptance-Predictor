@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models for GuestPostIQ prediction & feedback logging."""
+"""SQLAlchemy ORM models for GuestPostIQ prediction, domain evaluation, & feedback."""
 
 from __future__ import annotations
 
@@ -74,3 +74,23 @@ class Feedback(Base):
     comment = Column(String, nullable=True)
 
     prediction = relationship("Prediction", back_populates="feedback")
+
+
+class DomainEvaluation(Base):
+    __tablename__ = "domain_evaluations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    domain = Column(String, nullable=False, index=True)
+    detected_niche = Column(String, nullable=False)
+    calibrated_authority_score = Column(Integer, nullable=False)
+    spam_risk_score = Column(Integer, nullable=False)
+    cc_captures = Column(Integer, nullable=False)
+    wb_30d_captures = Column(Integer, nullable=False)
+    effective_age_years = Column(Float, nullable=False)
+    sitemap_url_count_log = Column(Float, nullable=False)
+    outbound_link_ratio = Column(Float, nullable=False)
+    ttfb_ms = Column(Float, nullable=False)
+    tranco_rank = Column(Integer, nullable=True)
+    open_pagerank = Column(Float, nullable=True)

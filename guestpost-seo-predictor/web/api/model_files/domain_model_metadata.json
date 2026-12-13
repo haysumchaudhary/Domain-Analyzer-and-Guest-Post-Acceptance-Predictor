@@ -1,0 +1,115 @@
+{
+  "model_version": "gpq-domain-2.0.0",
+  "trained_at": "2026-12-13T11:23:03.625632+00:00",
+  "seed": 42,
+  "benchmark_domains_count": 34,
+  "train_rows": 26,
+  "test_rows": 8,
+  "feature_columns": [
+    "cc_captures",
+    "cc_unique_urls",
+    "cc_subdomains",
+    "cc_200_ratio",
+    "cc_available",
+    "wayback_age_years",
+    "wb_30d_captures",
+    "rdap_age_years",
+    "effective_age_years",
+    "sitemap_url_count_log",
+    "has_sitemap",
+    "has_robots",
+    "has_https",
+    "has_hsts",
+    "has_schema_jsonld",
+    "has_canonical",
+    "has_meta_desc",
+    "has_og_tags",
+    "internal_links",
+    "external_links",
+    "outbound_link_ratio",
+    "ttfb_ms"
+  ],
+  "winning_model": "GradientBoosting",
+  "cv_comparison": [
+    {
+      "model": "Ridge",
+      "cv_mae_mean": 8.712,
+      "cv_mae_std": 3.12,
+      "cv_r2_mean": 0.48
+    },
+    {
+      "model": "RandomForest",
+      "cv_mae_mean": 10.495,
+      "cv_mae_std": 4.66,
+      "cv_r2_mean": 0.36
+    },
+    {
+      "model": "ExtraTrees",
+      "cv_mae_mean": 8.454,
+      "cv_mae_std": 5.477,
+      "cv_r2_mean": 0.462
+    },
+    {
+      "model": "GradientBoosting",
+      "cv_mae_mean": 8.431,
+      "cv_mae_std": 3.154,
+      "cv_r2_mean": 0.58
+    }
+  ],
+  "test_metrics": {
+    "mae": 11.914,
+    "rmse": 15.585,
+    "r2": 0.598,
+    "spearman_rho": 0.833
+  },
+  "held_out_predictions": [
+    {
+      "domain": "hono.dev",
+      "tier_group": "Tier 3 Mid-Tier",
+      "anchor": 54.0,
+      "predicted": 34.8
+    },
+    {
+      "domain": "whatismyip.akamai.com",
+      "tier_group": "Tier 4 Small",
+      "anchor": 16.0,
+      "predicted": 37.5
+    },
+    {
+      "domain": "wired.com",
+      "tier_group": "Tier 1 Global",
+      "anchor": 91.0,
+      "predicted": 94.3
+    },
+    {
+      "domain": "mozilla.org",
+      "tier_group": "Tier 1 Global",
+      "anchor": 93.0,
+      "predicted": 86.9
+    },
+    {
+      "domain": "techradar.com",
+      "tier_group": "Tier 1 Global",
+      "anchor": 89.0,
+      "predicted": 87.6
+    },
+    {
+      "domain": "searchenginejournal.com",
+      "tier_group": "Tier 2 Established",
+      "anchor": 82.0,
+      "predicted": 79.9
+    },
+    {
+      "domain": "digitalocean.com",
+      "tier_group": "Tier 2 Established",
+      "anchor": 85.0,
+      "predicted": 73.8
+    },
+    {
+      "domain": "realpython.com",
+      "tier_group": "Tier 3 Mid-Tier",
+      "anchor": 68.0,
+      "predicted": 37.5
+    }
+  ]
+}

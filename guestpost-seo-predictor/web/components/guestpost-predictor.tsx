@@ -18,7 +18,7 @@ import type {
   PredictRequest,
   PredictResponse,
   TargetWebsiteRequirements,
-  TrafficPoint,
+  TelemetryPoint,
   WebsiteEvalResponse,
 } from "@/lib/types";
 import CircularRing from "./circular-ring";
@@ -106,6 +106,7 @@ export default function GuestPostPredictor() {
       const filtered = prev.filter((s) => s.domain !== site.domain);
       return [site, ...filtered].slice(0, 5);
     });
+    setRefreshSignal((s) => s + 1);
   };
 
   const handleQuickDomainSearch = async (e: React.FormEvent) => {
@@ -170,42 +171,34 @@ export default function GuestPostPredictor() {
     ? metadata.niches
     : [...NICHES];
 
-  // Spline chart points: live evaluated website traffic curve or screened readiness trend
-  const chartPoints: TrafficPoint[] = activeWebsite?.traffic_trend?.length
-    ? activeWebsite.traffic_trend
+  // Spline chart points: live evaluated domain telemetry profile (0-100) or readiness trend
+  const chartPoints: TelemetryPoint[] = activeWebsite?.telemetry_series?.length
+    ? activeWebsite.telemetry_series
     : articleHistory.length >= 2
     ? [...articleHistory]
         .reverse()
         .map((h, i) => ({ label: `P${i + 1}`, value: h.readinessScore }))
     : [
-        { label: "Mon", value: 1.4 },
-        { label: "Tue", value: 2.2 },
-        { label: "Wed", value: 3.1 },
-        { label: "Thu", value: 1.9 },
-        { label: "Fri", value: 4.3 },
-        { label: "Sat", value: 3.5 },
-        { label: "Sun", value: 2.8 },
+        { label: "Age", value: 48 },
+        { label: "Wayback", value: 62 },
+        { label: "CCrawl", value: 50 },
+        { label: "Sitemap", value: 68 },
+        { label: "Tech", value: 80 },
+        { label: "Score", value: 64 },
       ];
-
-  const chartUnit =
-    !activeWebsite && articleHistory.length >= 2 ? "%" : "K";
 
   return (
     <div className="min-h-screen bg-[#EFEFEF] p-3 sm:p-6 lg:p-8">
-      {/* Main Rounded White Dashboard Shell */}
       <div className="mx-auto flex max-w-[1360px] flex-col gap-6 rounded-[30px] bg-white p-4 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.08)] sm:p-7 lg:flex-row">
-        {/* Left Floating Matte-Black Dock */}
         <SidebarNav
           activeSection={activeSection}
           onSelect={setActiveSection}
           onResetAll={handleResetAll}
         />
 
-        {/* Workspace + Right Insights Grid */}
         <div className="min-w-0 flex-1 space-y-6">
-          {/* Top Row: Welcome Card + Search & 2 KPI Cards */}
+          {/* Top Row */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-            {/* Left Top: Welcome Greeting + Active Target Strip */}
             <div className="space-y-4 xl:col-span-7">
               <div className="relative flex items-center justify-between overflow-hidden rounded-2xl bg-[#F5F5F7] px-6 py-5">
                 <div>
@@ -213,12 +206,11 @@ export default function GuestPostPredictor() {
                     Hello Editor!
                   </h1>
                   <p className="mt-1 text-xs text-zinc-600 sm:text-sm">
-                    Evaluate publisher authority &amp; verify if your article
-                    meets site requirements.
+                    Open-telemetry domain authority screening &amp; guest-post
+                    compliance check.
                   </p>
                 </div>
 
-                {/* Minimal Monochrome Line-Art Editorial Avatar SVG */}
                 <svg
                   viewBox="0 0 110 88"
                   className="hidden h-20 w-24 shrink-0 sm:block"
@@ -232,10 +224,7 @@ export default function GuestPostPredictor() {
                     stroke="#0D0D10"
                     strokeWidth="2.5"
                   />
-                  <path
-                    d="M52 24 C54 12, 82 12, 84 24"
-                    fill="#0D0D10"
-                  />
+                  <path d="M52 24 C54 12, 82 12, 84 24" fill="#0D0D10" />
                   <circle cx="62" cy="30" r="2" fill="#0D0D10" />
                   <circle cx="74" cy="30" r="2" fill="#0D0D10" />
                   <path
@@ -245,10 +234,7 @@ export default function GuestPostPredictor() {
                     strokeWidth="2"
                     strokeLinecap="round"
                   />
-                  <path
-                    d="M44 86 C46 60, 90 60, 92 86"
-                    fill="#0D0D10"
-                  />
+                  <path d="M44 86 C46 60, 90 60, 92 86" fill="#0D0D10" />
                   <path
                     d="M36 62 L24 44 M24 44 L20 50 M24 44 L31 45"
                     fill="none"
@@ -259,7 +245,6 @@ export default function GuestPostPredictor() {
                 </svg>
               </div>
 
-              {/* Active Target / Quick Switch Bar (mirrors "Spanish B2 | 83% | Continue") */}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F5F5F7] px-4 py-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-sm">
@@ -277,8 +262,12 @@ export default function GuestPostPredictor() {
                     </div>
                     <div className="text-[11px] text-zinc-500">
                       {activeWebsite
-                        ? `DA ${activeWebsite.domain_authority} · DR ${activeWebsite.domain_rating} · ${activeWebsite.estimated_traffic_label}`
-                        : "Evaluate a website or test an article directly"}
+                        ? `Auth ${activeWebsite.calibrated_authority_score}/100 · ${activeWebsite.spam_risk_score}% spam risk · ${
+                            activeWebsite.tranco.rank
+                              ? `Tranco #${activeWebsite.tranco.rank.toLocaleString()}`
+                              : `${activeWebsite.indexed_pages_sitemap} sitemap URLs`
+                          }`
+                        : "Scan a publisher website or test an article draft"}
                     </div>
                   </div>
                 </div>
@@ -289,7 +278,7 @@ export default function GuestPostPredictor() {
                       result
                         ? result.readiness_score
                         : activeWebsite
-                        ? activeWebsite.domain_authority
+                        ? activeWebsite.calibrated_authority_score
                         : 0
                     }
                     size={42}
@@ -330,7 +319,6 @@ export default function GuestPostPredictor() {
               </div>
             </div>
 
-            {/* Right Top: Quick Domain Search + 2 Bold KPI Cards */}
             <div className="space-y-4 xl:col-span-5">
               <form
                 onSubmit={handleQuickDomainSearch}
@@ -343,7 +331,7 @@ export default function GuestPostPredictor() {
                     aria-label="Quick evaluate website domain"
                     value={quickSearch}
                     onChange={(e) => setQuickSearch(e.target.value)}
-                    placeholder="Quick scan domain (e.g. ahrefs.com)..."
+                    placeholder="Quick scan domain (e.g. techradar.com)..."
                     className="w-full rounded-xl bg-[#F5F5F7] py-2.5 pl-10 pr-4 text-xs font-medium text-[#0D0D10] placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D0D10]"
                   />
                 </div>
@@ -383,7 +371,6 @@ export default function GuestPostPredictor() {
 
           {/* Main 2-Column Body */}
           <div className="grid grid-cols-1 gap-7 xl:grid-cols-12">
-            {/* Left Column (7 cols): Tool Tabs & Active Evaluator */}
             <div className="space-y-5 xl:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
                 <div className="flex items-center gap-5">
@@ -454,9 +441,7 @@ export default function GuestPostPredictor() {
               )}
             </div>
 
-            {/* Right Column (5 cols): Statistics Spline + History + Editorial Insight Card */}
             <div className="space-y-5 xl:col-span-5">
-              {/* Your Statistics Spline Card */}
               <div className="rounded-2xl border border-zinc-100 bg-white p-5 shadow-sm">
                 <div className="mb-2 flex items-center justify-between">
                   <div>
@@ -465,20 +450,19 @@ export default function GuestPostPredictor() {
                     </h2>
                     <p className="text-[11px] font-medium text-zinc-500">
                       {activeWebsite
-                        ? `${activeWebsite.domain} estimated traffic index`
+                        ? `${activeWebsite.domain} open-telemetry profile`
                         : articleHistory.length >= 2
                         ? "Article readiness score trend"
-                        : "Baseline SEO traffic index"}
+                        : "Signal index profile (0–100)"}
                     </p>
                   </div>
                   <span className="rounded-xl bg-[#F5F5F7] px-3 py-1 text-[11px] font-semibold text-[#0D0D10]">
-                    Weekly
+                    Telemetry
                   </span>
                 </div>
-                <StatsSplineChart points={chartPoints} unitSuffix={chartUnit} />
+                <StatsSplineChart points={chartPoints} unitSuffix="" />
               </div>
 
-              {/* Recent Evaluated Sites & Articles List */}
               {(siteHistory.length > 0 || articleHistory.length > 0) && (
                 <div className="space-y-2.5">
                   <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-500">
@@ -498,8 +482,9 @@ export default function GuestPostPredictor() {
                             {site.domain}
                           </div>
                           <div className="text-[11px] text-zinc-500">
-                            DA {site.domain_authority} · DR {site.domain_rating}{" "}
-                            · {site.estimated_traffic_label}
+                            Auth {site.calibrated_authority_score}/100 ·{" "}
+                            {site.spam_risk_score}% risk ·{" "}
+                            {site.indexed_pages_sitemap} sitemap URLs
                           </div>
                         </div>
                       </div>
@@ -553,19 +538,18 @@ export default function GuestPostPredictor() {
                 </div>
               )}
 
-              {/* Bottom Monochrome Insight Card (mirrors "Learn even more!" card) */}
               <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#F5F5F7] p-5">
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-500">
                     <Sparkles className="h-3.5 w-3.5 text-[#0D0D10]" />
-                    Editorial Workflow
+                    Honest Telemetry
                   </div>
                   <h3 className="text-base font-extrabold text-[#0D0D10]">
                     Screen before pitching!
                   </h3>
                   <p className="text-xs text-zinc-600">
-                    Scan any publisher domain first to lock DA/DR rules, then
-                    verify your article meets 100% of their criteria.
+                    Every score displays its live source (RDAP, Wayback, Common
+                    Crawl, Sitemap, Tranco) with zero inflated multipliers.
                   </p>
                   <button
                     type="button"
@@ -582,7 +566,6 @@ export default function GuestPostPredictor() {
                   </button>
                 </div>
 
-                {/* Crisp Black-Line Open Book / SEO Insight Illustration */}
                 <svg
                   viewBox="0 0 96 84"
                   className="hidden h-20 w-24 shrink-0 sm:block"

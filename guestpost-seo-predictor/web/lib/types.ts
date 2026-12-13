@@ -66,16 +66,60 @@ export interface PredictResponse {
   latency_ms: number;
 }
 
+export interface WebsiteEvalRequest {
+  url: string;
+  manual_ahrefs_dr?: number | null;
+  manual_semrush_as?: number | null;
+  manual_organic_traffic?: number | null;
+}
+
 export interface WebsiteCheckItem {
   check: string;
   value: string;
   status: "pass" | "warning" | "fail";
+  source: string;
   detail: string;
 }
 
-export interface TrafficPoint {
+export interface TelemetryPoint {
   label: string;
   value: number;
+}
+
+export interface CommonCrawlTelemetry {
+  available: boolean;
+  index_id: string;
+  captures: number;
+  unique_urls: number;
+  subdomains: number;
+  ok_200_ratio: number;
+  note: string;
+}
+
+export interface WaybackTelemetry {
+  available: boolean;
+  first_seen: string | null;
+  age_years: number | null;
+  captures_30d: number;
+}
+
+export interface RdapTelemetry {
+  available: boolean;
+  registered_at: string | null;
+  age_years: number | null;
+}
+
+export interface TrancoTelemetry {
+  available: boolean;
+  rank: number | null;
+  date: string | null;
+}
+
+export interface OpenPageRankTelemetry {
+  available: boolean;
+  configured: boolean;
+  page_rank: number | null;
+  global_rank: number | null;
 }
 
 export interface WebsiteEvalResponse {
@@ -83,22 +127,30 @@ export interface WebsiteEvalResponse {
   domain: string;
   site_title: string;
   detected_niche: string;
-  signal_source: string;
-  domain_authority: number;
-  domain_rating: number;
-  estimated_backlinks: number;
-  estimated_backlinks_label: string;
-  estimated_monthly_traffic: number;
-  estimated_traffic_label: string;
-  traffic_tier: string;
-  spam_score_pct: number;
-  domain_age_years: number | null;
-  indexed_pages_est: number;
+  http_status: number;
+  html_reachable: boolean;
+  calibrated_authority_score: number;
+  authority_tier: string;
+  authority_source: string;
+  spam_risk_score: number;
+  indexed_pages_sitemap: number;
+  has_sitemap: boolean;
+  has_robots: boolean;
+  has_hsts: boolean;
+  has_schema_jsonld: boolean;
   response_time_ms: number;
   fit_verdict: string;
+  common_crawl: CommonCrawlTelemetry;
+  wayback: WaybackTelemetry;
+  rdap: RdapTelemetry;
+  tranco: TrancoTelemetry;
+  open_pagerank: OpenPageRankTelemetry;
+  manual_ahrefs_dr: number | null;
+  manual_semrush_as: number | null;
+  manual_organic_traffic: number | null;
   publisher_requirements: TargetWebsiteRequirements;
   website_checks: WebsiteCheckItem[];
-  traffic_trend: TrafficPoint[];
+  telemetry_series: TelemetryPoint[];
 }
 
 export interface FeedbackRequest {
@@ -111,6 +163,7 @@ export interface FeedbackRequest {
 
 export interface StatsResponse {
   total_predictions: number;
+  total_domains_evaluated?: number;
   acceptance_rate: number | null;
   mean_latency_ms: number | null;
   p95_latency_ms: number | null;
@@ -125,6 +178,11 @@ export interface DriftResponse {
   status_by_feature: Record<string, string>;
   drifted_features: string[];
   retrain_recommended: boolean;
+  domain_sample_size?: number;
+  domain_psi?: Record<string, number>;
+  domain_status_by_feature?: Record<string, string>;
+  domain_drifted_features?: string[];
+  domain_retrain_recommended?: boolean;
 }
 
 export interface MetadataResponse {
@@ -141,6 +199,13 @@ export interface MetadataResponse {
     test_f1_macro?: number;
     test_roc_auc?: number;
   };
+  domain_model_metrics?: {
+    mae?: number;
+    rmse?: number;
+    r2?: number;
+    spearman_rho?: number;
+  };
+  domain_benchmark_count?: number;
   subgroup_fairness_audit: Array<{
     niche: string;
     support: number;

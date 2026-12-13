@@ -6,6 +6,7 @@ import type {
   PredictResponse,
   ScrapePreviewResponse,
   StatsResponse,
+  WebsiteEvalRequest,
   WebsiteEvalResponse,
 } from "./types";
 
@@ -21,15 +22,17 @@ async function parseError(response: Response): Promise<string> {
 }
 
 export async function evaluateWebsite(
-  url: string
+  input: string | WebsiteEvalRequest
 ): Promise<WebsiteEvalResponse> {
+  const body: WebsiteEvalRequest =
+    typeof input === "string" ? { url: input } : input;
   const response = await fetch(`${API_BASE}/evaluate-website`, {
     method: "POST",
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify(body),
   });
   if (!response.ok) {
     throw new Error(await parseError(response));

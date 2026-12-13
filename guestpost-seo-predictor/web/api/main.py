@@ -1,4 +1,4 @@
-"""FastAPI serverless inference, logging, feedback, and PSI drift service."""
+"""FastAPI serverless inference, open-telemetry domain evaluator, & PSI drift service."""
 
 from __future__ import annotations
 
@@ -57,13 +57,18 @@ TIER_NAMES = {0: "Low", 1: "Medium", 2: "High"}
 
 acceptance_model: Any = None
 engagement_model: Any = None
+domain_model: Any = None
 model_metadata: dict[str, Any] = {}
 baseline_stats: dict[str, Any] = {}
+domain_model_metadata: dict[str, Any] = {}
+domain_baseline_stats: dict[str, Any] = {}
 
 
 def load_artifacts() -> None:
-    """Load persisted .joblib pipelines, metadata, and PSI baseline once."""
-    global acceptance_model, engagement_model, model_metadata, baseline_stats
+    """Load persisted .joblib pipelines, metadata, and PSI baselines once."""
+    global acceptance_model, engagement_model, domain_model
+    global model_metadata, baseline_stats, domain_model_metadata, domain_baseline_stats
+
     if acceptance_model is not None and engagement_model is not None:
         return
 
@@ -79,6 +84,18 @@ def load_artifacts() -> None:
     with open(base_path, encoding="utf-8") as f:
         baseline_stats = json.load(f)
 
+    dom_path = MODEL_DIR / "domain_authority_pipeline.joblib"
+    dom_meta_path = MODEL_DIR / "domain_model_metadata.json"
+    dom_base_path = MODEL_DIR / "domain_baseline_stats.json"
+    if dom_path.exists():
+        domain_model = joblib.load(dom_path)
+    if dom_meta_path.exists():
+        with open(dom_meta_path, encoding="utf-8") as f:
+            domain_model_metadata = json.load(f)
+    if dom_base_path.exists():
+        with open(dom_base_path, encoding="utf-8") as f:
+            domain_baseline_stats = json.load(f)
+
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
@@ -92,7 +109,7 @@ def load_artifacts() -> None:
                     test_accuracy=acc_m.get("test_accuracy"),
                     test_f1_macro=acc_m.get("test_f1_macro"),
                     test_roc_auc=acc_m.get("test_roc_auc"),
-                    notes="Scikit-learn Pipelines (LogisticRegression + RandomForest) on Vercel Serverless",
+                    notes="Scikit-learn Pipelines + Calibrated Domain Authority Estimator on Vercel Serverless",
                 )
             )
             db.commit()
@@ -113,9 +130,9 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="GuestPostIQ Prediction & SEO Quality API",
-    version="1.0.0",
-    description="Vercel Python Serverless FastAPI service for guest-post acceptance & engagement tier prediction.",
+    title="GuestPostIQ Open-Telemetry & Content Quality API",
+    version="2.0.0",
+    description="Vercel Python Serverless FastAPI service for open-telemetry domain evaluation and guest-post readiness screening.",
     lifespan=lifespan,
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
@@ -147,6 +164,7 @@ def health() -> dict[str, Any]:
         "status": "ok" if acceptance_model is not None else "degraded",
         "service": "GuestPostIQ FastAPI Serverless",
         "model_loaded": acceptance_model is not None and engagement_model is not None,
+        "domain_model_loaded": domain_model is not None,
         "model_version": model_metadata.get("model_version", "unknown"),
     }
 
@@ -160,6 +178,8 @@ def metadata() -> dict[str, Any]:
         "tier_labels": ["Low", "Medium", "High"],
         "acceptance_metrics": model_metadata.get("acceptance_metrics", {}),
         "engagement_metrics": model_metadata.get("engagement_metrics", {}),
+        "domain_model_metrics": domain_model_metadata.get("test_metrics", {}),
+        "domain_benchmark_count": domain_model_metadata.get("benchmark_domains_count", 0),
         "subgroup_fairness_audit": model_metadata.get("subgroup_fairness_audit", []),
     }
 
@@ -169,6 +189,7 @@ def version() -> dict[str, Any]:
     _ensure_loaded()
     return {
         "model_version": model_metadata.get("model_version", "gpq-1.0.0"),
+        "domain_model_version": domain_model_metadata.get("model_version", "gpq-domain-2.0.0"),
         "trained_at": model_metadata.get("trained_at"),
         "artefact_checksums": model_metadata.get("artefact_checksums", {}),
     }
@@ -189,9 +210,35 @@ def scrape_preview(req: ScrapePreviewRequest) -> ScrapePreviewResponse:
 
 
 @router.post("/evaluate-website", response_model=WebsiteEvalResponse)
-def evaluate_website_endpoint(req: WebsiteEvalRequest) -> WebsiteEvalResponse:
+def evaluate_website_endpoint(
+    req: WebsiteEvalRequest, db: Session = Depends(get_db)
+) -> WebsiteEvalResponse:
+    _ensure_loaded()
     try:
-        report = evaluate_website(req.url)
+        report = evaluate_website(
+            req.url,
+            domain_model=domain_model,
+            manual_ahrefs_dr=req.manual_ahrefs_dr,
+            manual_semrush_as=req.manual_semrush_as,
+            manual_organic_traffic=req.manual_organic_traffic,
+        )
+        feats = report.pop("_features", {})
+        dom_row = models.DomainEvaluation(
+            domain=report["domain"],
+            detected_niche=report["detected_niche"],
+            calibrated_authority_score=report["calibrated_authority_score"],
+            spam_risk_score=report["spam_risk_score"],
+            cc_captures=int(feats.get("cc_captures", 0)),
+            wb_30d_captures=int(feats.get("wb_30d_captures", 0)),
+            effective_age_years=float(feats.get("effective_age_years", 0.0)),
+            sitemap_url_count_log=float(feats.get("sitemap_url_count_log", 0.0)),
+            outbound_link_ratio=float(feats.get("outbound_link_ratio", 0.0)),
+            ttfb_ms=float(feats.get("ttfb_ms", 0.0)),
+            tranco_rank=report["tranco"].get("rank"),
+            open_pagerank=report["open_pagerank"].get("page_rank"),
+        )
+        db.add(dom_row)
+        db.commit()
         return WebsiteEvalResponse(**report)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve)) from ve
@@ -335,6 +382,7 @@ def submit_feedback(
 def stats(db: Session = Depends(get_db)) -> dict[str, Any]:
     _ensure_loaded()
     total = db.query(func.count(models.Prediction.id)).scalar() or 0
+    total_domains = db.query(func.count(models.DomainEvaluation.id)).scalar() or 0
     accept_rate = db.query(func.avg(models.Prediction.predicted_acceptance)).scalar()
     mean_lat = db.query(func.avg(models.Prediction.latency_ms)).scalar()
     rated = db.query(func.count(models.Feedback.id)).scalar() or 0
@@ -361,6 +409,7 @@ def stats(db: Session = Depends(get_db)) -> dict[str, Any]:
 
     return {
         "total_predictions": int(total),
+        "total_domains_evaluated": int(total_domains),
         "acceptance_rate": round(float(accept_rate), 4) if accept_rate is not None else None,
         "mean_latency_ms": round(float(mean_lat), 2) if mean_lat is not None else None,
         "p95_latency_ms": round(p95_lat, 2) if p95_lat is not None else None,
@@ -390,9 +439,46 @@ def drift(db: Session = Depends(get_db)) -> dict[str, Any]:
         }
         for r in rows
     ]
-    return compute_drift_report(baseline_stats, live_records)
+    article_drift = compute_drift_report(baseline_stats, live_records)
+
+    dom_rows = (
+        db.query(models.DomainEvaluation)
+        .order_by(models.DomainEvaluation.created_at.desc())
+        .limit(500)
+        .all()
+    )
+    dom_live = [
+        {
+            "wb_30d_captures": r.wb_30d_captures,
+            "cc_captures": r.cc_captures,
+            "effective_age_years": r.effective_age_years,
+            "sitemap_url_count_log": r.sitemap_url_count_log,
+            "outbound_link_ratio": r.outbound_link_ratio,
+            "ttfb_ms": r.ttfb_ms,
+        }
+        for r in dom_rows
+    ]
+    dom_drift = (
+        compute_drift_report(domain_baseline_stats, dom_live)
+        if domain_baseline_stats
+        else {
+            "sample_size": len(dom_live),
+            "psi": {},
+            "status_by_feature": {},
+            "drifted_features": [],
+            "retrain_recommended": False,
+        }
+    )
+
+    return {
+        **article_drift,
+        "domain_sample_size": dom_drift["sample_size"],
+        "domain_psi": dom_drift["psi"],
+        "domain_status_by_feature": dom_drift["status_by_feature"],
+        "domain_drifted_features": dom_drift["drifted_features"],
+        "domain_retrain_recommended": dom_drift["retrain_recommended"],
+    }
 
 
-# Register both /api/* (for Vercel Python Serverless routing) and /* (for direct local calls)
 app.include_router(router, prefix="/api")
 app.include_router(router)
