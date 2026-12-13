@@ -104,10 +104,10 @@ export default function WebsiteEvaluator({
         </div>
 
         <p className="text-[11px] text-zinc-500">
-          100% free open telemetry: queries Common Crawl CDX, Wayback Machine
-          CDX, direct Verisign/IANA RDAP, Tranco Top-1M, Wikipedia citations,
-          DoH DNS, and exact XML Sitemaps. Zero paid keys or fabricated
-          multipliers.
+          100% free open telemetry: queries OpenPageRank ($0 env key), Tranco
+          Top-1M Reach Tier, Common Crawl CDX, Wayback Machine CDX, direct
+          Verisign/IANA RDAP, Wikipedia citations, DoH DNS, and exact XML
+          Sitemaps. Zero fabricated numbers.
         </p>
       </form>
 
@@ -185,8 +185,8 @@ export default function WebsiteEvaluator({
             </button>
           </div>
 
-          {/* 4 Transparent Verifiable Metric Cards with Explicit Source Badges */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {/* 6 Transparent Verifiable Metric Cards with Explicit Source Badges */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div className="rounded-2xl bg-[#F5F5F7] p-4">
               <div className="text-[11px] font-medium text-zinc-500">
                 Calibrated Authority
@@ -198,11 +198,55 @@ export default function WebsiteEvaluator({
                 <span className="text-xs font-semibold text-zinc-400">/100</span>
               </div>
               <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
-                {activeWebsite.tranco.rank
+                {activeWebsite.open_pagerank.available
+                  ? "Source: OpenPageRank + Model"
+                  : activeWebsite.tranco.rank
                   ? "Source: Tranco + Calibrated Model"
                   : activeWebsite.wikipedia.mentions >= 5
                   ? "Source: Wikipedia + Model"
                   : "Estimated via Calibrated Model"}
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-[#F5F5F7] p-4">
+              <div className="text-[11px] font-medium text-zinc-500">
+                Open Link Rating (DR)
+              </div>
+              <div className="mt-1 flex items-baseline gap-1">
+                {activeWebsite.link_domain_rating !== null ? (
+                  <>
+                    <span className="text-3xl font-black text-[#0D0D10]">
+                      {activeWebsite.link_domain_rating}
+                    </span>
+                    <span className="text-xs font-semibold text-zinc-400">
+                      /100
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-base font-extrabold text-zinc-700">
+                    {activeWebsite.open_pagerank.configured
+                      ? "Unindexed"
+                      : "Key Optional"}
+                  </span>
+                )}
+              </div>
+              <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                {activeWebsite.link_rating_source}
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-[#F5F5F7] p-4">
+              <div className="text-[11px] font-medium text-zinc-500">
+                Organic Reach Tier
+              </div>
+              <div className="mt-1 text-base font-black text-[#0D0D10]">
+                {activeWebsite.traffic_visibility_tier}
+              </div>
+              <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                {activeWebsite.traffic_visibility_source}
+                {activeWebsite.tranco.rank
+                  ? ` · #${activeWebsite.tranco.rank.toLocaleString()}`
+                  : ""}
               </span>
             </div>
 

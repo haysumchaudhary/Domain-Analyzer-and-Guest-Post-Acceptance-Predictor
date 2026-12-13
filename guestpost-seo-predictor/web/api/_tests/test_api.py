@@ -192,14 +192,21 @@ def test_api_evaluate_website_open_telemetry(
             return 200, {}, '{"query":{"searchinfo":{"totalhits":12}}}', 22.0
         if "cloudflare-dns.com" in url:
             return 200, {}, '{"Answer":[{"data":"\\"v=spf1 include:_spf.google.com ~all\\""}]}', 15.0
+        if "openpagerank.com" in url:
+            return 200, {}, '{"response":[{"page_rank_decimal":6.42,"rank":"12890"}]}', 22.0
         return 200, {"strict-transport-security": "max-age=31536000"}, sample_html, 120.0
 
     monkeypatch.setattr(open_telemetry, "_http_get", fake_http_get)
+    monkeypatch.delenv("OPENPAGERANK_API_KEY", raising=False)
     res = client.post("/api/evaluate-website", json={"url": "example.com"})
     assert res.status_code == 200
     body = res.json()
     assert body["domain"] == "example.com"
     assert 0 <= body["calibrated_authority_score"] <= 100
+    assert body["link_domain_rating"] is None
+    assert body["open_pagerank"]["configured"] is False
+    assert "OPENPAGERANK_API_KEY" in body["link_rating_source"]
+    assert body["traffic_visibility_tier"] == "Top 100K Mid-Tier Reach"
     # Exact sum of child sitemaps: 2 + 1 = 3 (no fake multipliers!)
     assert body["indexed_pages_sitemap"] == 3
     assert body["sitemap_is_partial"] is False
@@ -214,6 +221,15 @@ def test_api_evaluate_website_open_telemetry(
     assert body["publisher_requirements"]["min_word_count"] >= 600
     assert len(body["website_checks"]) == 6
     assert all("source" in chk for chk in body["website_checks"])
+
+    # With $0 OPENPAGERANK_API_KEY configured
+    monkeypatch.setenv("OPENPAGERANK_API_KEY", "test-free-key")
+    opr_res = client.post("/api/evaluate-website", json={"url": "example.com"})
+    assert opr_res.status_code == 200
+    opr_body = opr_res.json()
+    assert opr_body["open_pagerank"]["available"] is True
+    assert opr_body["link_domain_rating"] == 64
+    assert "OpenPageRank" in opr_body["link_rating_source"]
 
     bad_res = client.post("/api/evaluate-website", json={"url": "invalidhost"})
     assert bad_res.status_code == 400

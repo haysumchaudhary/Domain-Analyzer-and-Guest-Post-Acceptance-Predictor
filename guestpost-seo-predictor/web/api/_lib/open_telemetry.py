@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import ssl
 import time
@@ -549,6 +550,48 @@ def fetch_dns_spf_signal(root_domain: str) -> dict[str, Any]:
         return {"available": False, "has_spf": False}
 
 
+def fetch_open_pagerank(root_domain: str) -> dict[str, Any]:
+    """Query $0 Open PageRank API when OPENPAGERANK_API_KEY is configured."""
+    api_key = os.getenv("OPENPAGERANK_API_KEY", "").strip()
+    if not api_key:
+        return {
+            "available": False,
+            "configured": False,
+            "page_rank": None,
+            "domain_rating": None,
+            "global_rank": None,
+        }
+    try:
+        _, _, raw, _ = _http_get(
+            f"https://openpagerank.com/api/v1.0/getPageRank?domains%5B0%5D={root_domain}",
+            timeout=2.6,
+            max_bytes=20_000,
+            headers={**API_HEADERS, "API-OPR": api_key},
+        )
+        data = json.loads(raw)
+        rows = data.get("response", [])
+        if rows and rows[0].get("page_rank_decimal") is not None:
+            pr = float(rows[0]["page_rank_decimal"])
+            dr = int(round(min(100.0, max(0.0, pr * 10.0))))
+            rk = rows[0].get("rank")
+            return {
+                "available": True,
+                "configured": True,
+                "page_rank": round(pr, 2),
+                "domain_rating": dr,
+                "global_rank": int(rk) if rk and str(rk).isdigit() else None,
+            }
+    except Exception:
+        pass
+    return {
+        "available": False,
+        "configured": True,
+        "page_rank": None,
+        "domain_rating": None,
+        "global_rank": None,
+    }
+
+
 def collect_domain_telemetry(
     raw_url: str, include_tranco: bool = True
 ) -> dict[str, Any]:
@@ -627,8 +670,15 @@ def collect_domain_telemetry(
     tr_default = {"available": False, "rank": None, "date": None}
     wk_default = {"available": False, "mentions": 0}
     dns_default = {"available": False, "has_spf": False}
+    opr_default = {
+        "available": False,
+        "configured": bool(os.getenv("OPENPAGERANK_API_KEY", "").strip()),
+        "page_rank": None,
+        "domain_rating": None,
+        "global_rank": None,
+    }
 
-    pool = ThreadPoolExecutor(max_workers=7)
+    pool = ThreadPoolExecutor(max_workers=8)
     try:
         f_cc = pool.submit(fetch_common_crawl_signal, root_domain)
         f_wb = pool.submit(fetch_wayback_signal, root_domain)
@@ -636,9 +686,10 @@ def collect_domain_telemetry(
         f_sm = pool.submit(fetch_sitemap_signal, base_origin)
         f_wk = pool.submit(fetch_wikipedia_mentions, root_domain)
         f_dns = pool.submit(fetch_dns_spf_signal, root_domain)
+        f_opr = pool.submit(fetch_open_pagerank, root_domain)
         f_tr = pool.submit(fetch_tranco_signal, root_domain) if include_tranco else None
 
-        futs = [f_cc, f_wb, f_rdap, f_sm, f_wk, f_dns] + ([f_tr] if f_tr else [])
+        futs = [f_cc, f_wb, f_rdap, f_sm, f_wk, f_dns, f_opr] + ([f_tr] if f_tr else [])
         wait(futs, timeout=3.6)
 
         def _safe_res(fut: Any, default: dict[str, Any]) -> dict[str, Any]:
@@ -655,6 +706,7 @@ def collect_domain_telemetry(
         sm = _safe_res(f_sm, sm_default)
         wiki = _safe_res(f_wk, wk_default)
         dns_spf = _safe_res(f_dns, dns_default)
+        opr = _safe_res(f_opr, opr_default)
         tranco = _safe_res(f_tr, tr_default)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
@@ -714,6 +766,7 @@ def collect_domain_telemetry(
         "tranco": tranco,
         "wikipedia": wiki,
         "dns": dns_spf,
+        "open_pagerank": opr,
         "is_reregistered": bool(is_reregistered),
         "features": features,
     }

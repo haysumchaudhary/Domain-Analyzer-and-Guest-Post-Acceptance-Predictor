@@ -289,7 +289,7 @@ def evaluate_website_endpoint(
                 outbound_link_ratio=float(feats.get("outbound_link_ratio", 0.0)),
                 ttfb_ms=float(feats.get("ttfb_ms", 0.0)),
                 tranco_rank=report["tranco"].get("rank"),
-                open_pagerank=None,
+                open_pagerank=report["open_pagerank"].get("page_rank"),
             )
             db.add(dom_row)
             db.commit()

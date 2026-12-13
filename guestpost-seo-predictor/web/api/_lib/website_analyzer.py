@@ -72,6 +72,7 @@ def evaluate_website(
     tr = tel["tranco"]
     wiki = tel["wikipedia"]
     dns_spf = tel["dns"]
+    opr = tel["open_pagerank"]
     is_rereg = bool(tel["is_reregistered"])
 
     detected_niche = _detect_niche(
@@ -101,9 +102,53 @@ def evaluate_website(
             ),
         )
 
-    # 2. Combine calibrated ML model with live Tranco Global Rank & Wikipedia citations
+    # 2. Combine calibrated ML model with OpenPageRank, Tranco Global Rank & Wikipedia citations
     wiki_mentions = int(wiki.get("mentions", 0))
+    if opr["available"] and opr["domain_rating"] is not None:
+        link_domain_rating: int | None = int(opr["domain_rating"])
+        link_rating_source = "Source: OpenPageRank API (Common Crawl)"
+    elif opr["configured"]:
+        link_domain_rating = None
+        link_rating_source = "OpenPageRank: Unavailable / Unindexed"
+    else:
+        link_domain_rating = None
+        link_rating_source = "Requires free OPENPAGERANK_API_KEY ($0)"
+
     if tr["available"] and tr["rank"] is not None:
+        tr_rank = int(tr["rank"])
+        if tr_rank <= 1_000:
+            traffic_visibility_tier = "Top 1K Global Reach"
+        elif tr_rank <= 10_000:
+            traffic_visibility_tier = "Top 10K High Reach"
+        elif tr_rank <= 100_000:
+            traffic_visibility_tier = "Top 100K Mid-Tier Reach"
+        elif tr_rank <= 1_000_000:
+            traffic_visibility_tier = "Top 1M Ranked Reach"
+        else:
+            traffic_visibility_tier = "Top 2M Emerging Reach"
+        traffic_visibility_source = "Source: Tranco Top-1M"
+    elif wiki_mentions >= 10:
+        traffic_visibility_tier = f"Niche Cited ({wiki_mentions:,} Wiki)"
+        traffic_visibility_source = "Source: Wikipedia Citations"
+    elif sm["has_sitemap"] and sm["sitemap_url_count"] >= 50:
+        traffic_visibility_tier = "Unranked (< Top-1M Reach)"
+        traffic_visibility_source = "Source: Tranco Top-1M + Sitemap"
+    else:
+        traffic_visibility_tier = "Minimal / Unranked Reach"
+        traffic_visibility_source = "Source: Tranco Top-1M"
+
+    if opr["available"] and opr["domain_rating"] is not None and tr["available"] and tr["rank"] is not None:
+        tr_100 = _tranco_rank_to_authority(int(tr["rank"]))
+        calibrated_authority = int(
+            round(min(98.0, 0.40 * float(opr["domain_rating"]) + 0.35 * tr_100 + 0.25 * ml_score))
+        )
+        authority_source = "OpenPageRank + Tranco + Calibrated Model"
+    elif opr["available"] and opr["domain_rating"] is not None:
+        calibrated_authority = int(
+            round(min(98.0, 0.55 * float(opr["domain_rating"]) + 0.45 * ml_score))
+        )
+        authority_source = "OpenPageRank API + Calibrated Model"
+    elif tr["available"] and tr["rank"] is not None:
         tr_100 = _tranco_rank_to_authority(int(tr["rank"]))
         wiki_boost = min(4.0, math.log1p(wiki_mentions) * 0.6) if wiki_mentions > 0 else 0.0
         calibrated_authority = int(
@@ -334,6 +379,10 @@ def evaluate_website(
         "calibrated_authority_score": calibrated_authority,
         "authority_tier": authority_tier,
         "authority_source": authority_source,
+        "link_domain_rating": link_domain_rating,
+        "link_rating_source": link_rating_source,
+        "traffic_visibility_tier": traffic_visibility_tier,
+        "traffic_visibility_source": traffic_visibility_source,
         "spam_risk_score": spam_risk_score,
         "indexed_pages_sitemap": int(sm["sitemap_url_count"]),
         "sitemap_is_partial": bool(sm.get("is_partial", False)),
@@ -350,6 +399,7 @@ def evaluate_website(
         "tranco": tr,
         "wikipedia": wiki,
         "dns": dns_spf,
+        "open_pagerank": opr,
         "publisher_requirements": reqs,
         "website_checks": checks,
         "telemetry_series": telemetry_series,

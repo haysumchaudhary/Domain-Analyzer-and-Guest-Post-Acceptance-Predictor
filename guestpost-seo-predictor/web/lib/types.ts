@@ -122,6 +122,14 @@ export interface DnsTelemetry {
   has_spf: boolean;
 }
 
+export interface OpenPageRankTelemetry {
+  available: boolean;
+  configured: boolean;
+  page_rank: number | null;
+  domain_rating: number | null;
+  global_rank: number | null;
+}
+
 export interface WebsiteEvalResponse {
   url: string;
   domain: string;
@@ -132,6 +140,10 @@ export interface WebsiteEvalResponse {
   calibrated_authority_score: number;
   authority_tier: string;
   authority_source: string;
+  link_domain_rating: number | null;
+  link_rating_source: string;
+  traffic_visibility_tier: string;
+  traffic_visibility_source: string;
   spam_risk_score: number;
   indexed_pages_sitemap: number;
   sitemap_is_partial: boolean;
@@ -148,6 +160,7 @@ export interface WebsiteEvalResponse {
   tranco: TrancoTelemetry;
   wikipedia: WikipediaTelemetry;
   dns: DnsTelemetry;
+  open_pagerank: OpenPageRankTelemetry;
   publisher_requirements: TargetWebsiteRequirements;
   website_checks: WebsiteCheckItem[];
   telemetry_series: TelemetryPoint[];

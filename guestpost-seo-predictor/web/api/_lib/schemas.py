@@ -148,6 +148,14 @@ class DnsTelemetry(BaseModel):
     has_spf: bool
 
 
+class OpenPageRankTelemetry(BaseModel):
+    available: bool
+    configured: bool
+    page_rank: float | None
+    domain_rating: int | None
+    global_rank: int | None
+
+
 class WebsiteEvalResponse(BaseModel):
     url: str
     domain: str
@@ -158,6 +166,10 @@ class WebsiteEvalResponse(BaseModel):
     calibrated_authority_score: int
     authority_tier: str
     authority_source: str
+    link_domain_rating: int | None
+    link_rating_source: str
+    traffic_visibility_tier: str
+    traffic_visibility_source: str
     spam_risk_score: int
     indexed_pages_sitemap: int
     sitemap_is_partial: bool
@@ -174,6 +186,7 @@ class WebsiteEvalResponse(BaseModel):
     tranco: TrancoTelemetry
     wikipedia: WikipediaTelemetry
     dns: DnsTelemetry
+    open_pagerank: OpenPageRankTelemetry
     publisher_requirements: TargetWebsiteRequirements
     website_checks: list[WebsiteCheckItem]
     telemetry_series: list[TelemetryPoint]
