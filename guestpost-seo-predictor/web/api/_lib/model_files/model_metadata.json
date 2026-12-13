@@ -1,0 +1,293 @@
+{
+  "model_version": "gpq-1.0.0",
+  "trained_at": "2026-12-05T07:43:55.678045+00:00",
+  "seed": 42,
+  "dataset_rows": 2400,
+  "train_rows": 1920,
+  "test_rows": 480,
+  "niches": [
+    "Technology & AI",
+    "Digital Marketing & SEO",
+    "SaaS & Business",
+    "Finance & FinTech",
+    "Health & Lifestyle"
+  ],
+  "numeric_features": [
+    "title_length",
+    "title_word_count",
+    "title_has_number",
+    "title_has_power_word",
+    "meta_description_present",
+    "word_count",
+    "num_sentences",
+    "avg_sentence_length",
+    "paragraph_count",
+    "h2_count",
+    "h3_count",
+    "heading_density",
+    "flesch_reading_ease",
+    "lexical_diversity",
+    "avg_word_length",
+    "sentiment_polarity",
+    "sentiment_subjectivity",
+    "internal_links",
+    "external_authority_links",
+    "promotional_backlinks",
+    "backlink_per_500w",
+    "authority_to_promo_ratio",
+    "keyword_density_pct",
+    "has_author_bio",
+    "has_data_citations",
+    "spam_phrase_hits"
+  ],
+  "tier_labels": {
+    "0": "Low",
+    "1": "Medium",
+    "2": "High"
+  },
+  "cv_comparison": [
+    {
+      "task": "Acceptance",
+      "model": "LogisticRegression",
+      "cv_f1_macro_mean": 0.8548,
+      "cv_f1_macro_std": 0.0201,
+      "cv_accuracy_mean": 0.8734,
+      "cv_accuracy_std": 0.0182
+    },
+    {
+      "task": "Acceptance",
+      "model": "DecisionTree",
+      "cv_f1_macro_mean": 0.8105,
+      "cv_f1_macro_std": 0.0209,
+      "cv_accuracy_mean": 0.8349,
+      "cv_accuracy_std": 0.0187
+    },
+    {
+      "task": "Acceptance",
+      "model": "RandomForest",
+      "cv_f1_macro_mean": 0.8386,
+      "cv_f1_macro_std": 0.0225,
+      "cv_accuracy_mean": 0.8599,
+      "cv_accuracy_std": 0.0193
+    },
+    {
+      "task": "Acceptance",
+      "model": "LightGBM",
+      "cv_f1_macro_mean": 0.846,
+      "cv_f1_macro_std": 0.0159,
+      "cv_accuracy_mean": 0.8708,
+      "cv_accuracy_std": 0.0147
+    },
+    {
+      "task": "EngagementTier",
+      "model": "LogisticRegression",
+      "cv_f1_macro_mean": 0.727,
+      "cv_f1_macro_std": 0.0229,
+      "cv_accuracy_mean": 0.9141,
+      "cv_accuracy_std": 0.0143
+    },
+    {
+      "task": "EngagementTier",
+      "model": "DecisionTree",
+      "cv_f1_macro_mean": 0.7163,
+      "cv_f1_macro_std": 0.0119,
+      "cv_accuracy_mean": 0.9047,
+      "cv_accuracy_std": 0.0122
+    },
+    {
+      "task": "EngagementTier",
+      "model": "RandomForest",
+      "cv_f1_macro_mean": 0.7342,
+      "cv_f1_macro_std": 0.0384,
+      "cv_accuracy_mean": 0.9635,
+      "cv_accuracy_std": 0.0087
+    },
+    {
+      "task": "EngagementTier",
+      "model": "LightGBM",
+      "cv_f1_macro_mean": 0.7278,
+      "cv_f1_macro_std": 0.0487,
+      "cv_accuracy_mean": 0.9641,
+      "cv_accuracy_std": 0.0088
+    }
+  ],
+  "acceptance_metrics": {
+    "task": "Acceptance",
+    "best_params": {
+      "model__C": 2.0
+    },
+    "cv_best_f1_macro": 0.8587,
+    "test_accuracy": 0.8562,
+    "test_f1_macro": 0.8365,
+    "test_precision_macro": 0.8223,
+    "test_recall_macro": 0.8645,
+    "test_roc_auc": 0.9336,
+    "confusion_matrix": [
+      [
+        289,
+        53
+      ],
+      [
+        16,
+        122
+      ]
+    ],
+    "classification_report": {
+      "0": {
+        "precision": 0.9475409836065574,
+        "recall": 0.8450292397660819,
+        "f1-score": 0.893353941267388,
+        "support": 342.0
+      },
+      "1": {
+        "precision": 0.6971428571428572,
+        "recall": 0.8840579710144928,
+        "f1-score": 0.7795527156549521,
+        "support": 138.0
+      },
+      "accuracy": 0.85625,
+      "macro avg": {
+        "precision": 0.8223419203747073,
+        "recall": 0.8645436053902873,
+        "f1-score": 0.83645332846117,
+        "support": 480.0
+      },
+      "weighted avg": {
+        "precision": 0.8755515222482436,
+        "recall": 0.85625,
+        "f1-score": 0.8606360889038126,
+        "support": 480.0
+      }
+    }
+  },
+  "engagement_metrics": {
+    "task": "EngagementTier",
+    "best_params": {
+      "model__max_depth": 12,
+      "model__n_estimators": 120
+    },
+    "cv_best_f1_macro": 0.7407,
+    "test_accuracy": 0.9667,
+    "test_f1_macro": 0.7717,
+    "test_precision_macro": 0.8188,
+    "test_recall_macro": 0.7484,
+    "test_roc_auc": 0.9774,
+    "confusion_matrix": [
+      [
+        196,
+        1,
+        1
+      ],
+      [
+        0,
+        4,
+        11
+      ],
+      [
+        0,
+        3,
+        264
+      ]
+    ],
+    "classification_report": {
+      "0": {
+        "precision": 1.0,
+        "recall": 0.98989898989899,
+        "f1-score": 0.9949238578680203,
+        "support": 198.0
+      },
+      "1": {
+        "precision": 0.5,
+        "recall": 0.26666666666666666,
+        "f1-score": 0.34782608695652173,
+        "support": 15.0
+      },
+      "2": {
+        "precision": 0.9565217391304348,
+        "recall": 0.9887640449438202,
+        "f1-score": 0.9723756906077348,
+        "support": 267.0
+      },
+      "accuracy": 0.9666666666666667,
+      "macro avg": {
+        "precision": 0.8188405797101449,
+        "recall": 0.7484432338364924,
+        "f1-score": 0.7717085451440923,
+        "support": 480.0
+      },
+      "weighted avg": {
+        "precision": 0.9601902173913044,
+        "recall": 0.9666666666666667,
+        "f1-score": 0.9621596344885021,
+        "support": 480.0
+      }
+    }
+  },
+  "subgroup_fairness_audit": [
+    {
+      "niche": "Technology & AI",
+      "support": 102,
+      "accuracy": 0.8137,
+      "f1_macro": 0.7997,
+      "roc_auc": 0.892
+    },
+    {
+      "niche": "Digital Marketing & SEO",
+      "support": 101,
+      "accuracy": 0.8911,
+      "f1_macro": 0.8683,
+      "roc_auc": 0.9605
+    },
+    {
+      "niche": "SaaS & Business",
+      "support": 85,
+      "accuracy": 0.8824,
+      "f1_macro": 0.8419,
+      "roc_auc": 0.9562
+    },
+    {
+      "niche": "Finance & FinTech",
+      "support": 96,
+      "accuracy": 0.8542,
+      "f1_macro": 0.8303,
+      "roc_auc": 0.9281
+    },
+    {
+      "niche": "Health & Lifestyle",
+      "support": 96,
+      "accuracy": 0.8438,
+      "f1_macro": 0.8374,
+      "roc_auc": 0.9253
+    }
+  ],
+  "error_analysis_summary": {
+    "total_test_errors": 69,
+    "cause_groups": [
+      {
+        "cause_group": "Genuinely ambiguous borderline pitch",
+        "count": 7,
+        "mean_severity": 0.628,
+        "mean_word_count": 456.714,
+        "mean_promo_links": 1.571
+      },
+      {
+        "cause_group": "Short-form high-authority exception",
+        "count": 14,
+        "mean_severity": 0.773,
+        "mean_word_count": 346.143,
+        "mean_promo_links": 1.071
+      },
+      {
+        "cause_group": "Stochastic editorial disagreement / label noise",
+        "count": 29,
+        "mean_severity": 0.852,
+        "mean_word_count": 561.379,
+        "mean_promo_links": 1.069
+      }
+    ]
+  },
+  "artefact_checksums": {
+    "acceptance_pipeline.joblib": "1bbd313a1867ee8c47ee31d23659a18c71b2bb3cd96ef84facf2a75590306cc2",
+    "engagement_pipeline.joblib": "f4b613acf760476bd4d427d0dfb29f1c01f857ac79b82e24c9a92b9638643c92"
+  }
+}

@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/index.py": {
+      "excludeFiles": "{**/*.joblib,**/_tests/**,**/_alembic/**,**/_scripts/**,**/__pycache__/**}"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",

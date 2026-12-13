@@ -31,10 +31,11 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parent.parent
-API_DIR = ROOT / "web" / "api"
+API_DIR = ROOT / "web" / "api" / "_lib"
 if str(API_DIR) not in sys.path:
     sys.path.insert(0, str(API_DIR))
 
+from ml.export_pure_models import export_all_models  # noqa: E402
 from open_telemetry import DOMAIN_FEATURE_COLUMNS, collect_domain_telemetry  # noqa: E402
 
 SEED = 42
@@ -83,7 +84,7 @@ BENCHMARK_DOMAINS: list[tuple[str, float, str]] = [
 ]
 
 DRIFT_COLS = [
-    "wb_30d_captures",
+    "wb_180d_captures",
     "cc_captures",
     "effective_age_years",
     "sitemap_url_count_log",
@@ -121,8 +122,8 @@ def collect_benchmark_dataset(csv_path: Path) -> pd.DataFrame:
             rows.append(row)
             print(
                 f"[{idx:02d}/{len(BENCHMARK_DOMAINS)}] {domain:26s} | "
-                f"WB30d={feats['wb_30d_captures']:2d} | CC={feats['cc_captures']:2d} | "
-                f"Age={feats['effective_age_years']:4.1f}y | SM_log={feats['sitemap_url_count_log']:4.2f} | "
+                f"WB180d={feats['wb_180d_captures']:2d} | CC={feats['cc_captures']:2d} | "
+                f"RDAP={feats['rdap_age_years']:4.1f}y | Wiki={tel['wikipedia']['mentions']:4d} | "
                 f"Tranco={str(tranco_rank):>7s} | Target={anchor_score:.0f}",
                 flush=True,
             )
@@ -236,7 +237,7 @@ def train_calibrated_model(df: pd.DataFrame) -> None:
         json.dump(baseline_stats, f, indent=2)
 
     metadata = {
-        "model_version": "gpq-domain-2.0.0",
+        "model_version": "gpq-domain-2.1.0",
         "trained_at": datetime.now(timezone.utc).isoformat(),
         "seed": SEED,
         "benchmark_domains_count": int(len(df)),
@@ -263,7 +264,8 @@ def train_calibrated_model(df: pd.DataFrame) -> None:
     }
     with open(model_dir / "domain_model_metadata.json", "w", encoding="utf-8") as f:
         json.dump(metadata, f, indent=2)
-    print("Saved calibrated domain authority pipeline & metadata.", flush=True)
+    export_all_models(model_dir)
+    print("Saved calibrated domain authority pipeline, pure-JSON models & metadata.", flush=True)
 
 
 def main() -> None:

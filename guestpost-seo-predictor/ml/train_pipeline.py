@@ -620,7 +620,7 @@ def main() -> None:
     root = Path(__file__).resolve().parent.parent
     dataset_path = root / "data" / "guest_posts_dataset.csv"
     figures_dir = root / "docs" / "figures"
-    model_dir = root / "web" / "api" / "model_files"
+    model_dir = root / "web" / "api" / "_lib" / "model_files"
     model_dir.mkdir(parents=True, exist_ok=True)
 
     if not dataset_path.exists():

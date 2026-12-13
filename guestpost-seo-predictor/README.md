@@ -9,13 +9,13 @@ Built to satisfy the full 16-laboratory AI Product Engineering Life Cycle (**AI-
 ```text
 Browser (Next.js App Router, Tailwind CSS, TypeScript)
    └──> /api/* (web/vercel.json rewrite) ──> web/api/index.py (FastAPI Python Serverless)
-                                                ├──> web/api/model_files/*.joblib (scikit-learn)
+                                                ├──> web/api/_lib/model_files/*.json (zero-dep pure inference)
                                                 └──> PostgreSQL (DATABASE_URL) or /tmp/guestpost.db
 ```
 
-- **`web/`** — Next.js 14 TypeScript + Tailwind CSS monochrome UI featuring live Open-Telemetry Website Evaluation (Common Crawl CDX, Wayback CDX, RDAP, XML Sitemaps, Tranco Top-1M, optional Open PageRank & Editor-Verified DR/AS overrides, per-metric `Source:` badges, 0–100 telemetry spline chart), Article Evaluation synced to publisher requirements (all 5 AI states), Session History, Feedback Loop, and Dual PSI Drift monitoring.
-- **`web/api/`** — FastAPI Python Serverless backend (`index.py`, `main.py`, `schemas.py`, `models.py`, `database.py`, `open_telemetry.py`, `website_analyzer.py`, `diagnostics.py`, `feature_extractor.py`, `scrape_corpus.py`), persisted `.joblib` pipelines (`web/api/model_files/`), Alembic migrations (`web/api/alembic/`), retraining export script, and `pytest` suite (`web/api/tests/test_api.py`).
-- **`ml/`** — Dataset builders (`build_dataset.py`, `train_domain_authority.py`), shared feature extractor (`feature_extractor.py`), polite scraper (`scrape_corpus.py`), and leak-proof CV/GridSearchCV training pipelines (`train_pipeline.py`, `train_domain_authority.py`).
+- **`web/`** — Next.js 14 TypeScript + Tailwind CSS monochrome UI featuring live Open-Telemetry Website Evaluation (Common Crawl CDX, Wayback CDX 180d, Verisign/IANA RDAP with re-registration check, exact XML Sitemaps, Tranco Top-1M, English Wikipedia citations, DoH DNS SPF, per-metric `Source:` badges, 0–100 telemetry spline chart), Article Evaluation synced to publisher requirements (all 5 AI states), Session History, Feedback Loop, and Dual PSI Drift monitoring.
+- **`web/api/`** — Single-entrypoint Vercel FastAPI Serverless function (`index.py`), zero-dependency backend modules under `_lib/` (`main.py`, `pure_inference.py`, `open_telemetry.py`, `website_analyzer.py`, `schemas.py`, `models.py`, `database.py`, `diagnostics.py`, `feature_extractor.py`, `scrape_corpus.py`), compact pure-JSON models (`web/api/_lib/model_files/*.json`), `_alembic/` migrations, `_scripts/`, and pytest suite (`web/api/_tests/test_api.py`).
+- **`ml/`** — Offline dataset builders & trainers (`build_dataset.py`, `train_pipeline.py`, `train_domain_authority.py`) + pure-JSON exporter (`export_pure_models.py`).
 - **`docs/`** — [Model Card](docs/MODEL_CARD.md), [Technical Report](docs/TECHNICAL_REPORT.md), [Responsible AI Register](docs/RESPONSIBLE_AI_REGISTER.md), [UI/UX Design](docs/UI_UX_DESIGN.md), [Deployment Runbook](docs/DEPLOYMENT.md), and diagnostic plots.
 
 ## Deploy Live on Vercel (Single Project)
@@ -42,7 +42,7 @@ uvicorn api.index:app --reload --port 8000
 
 ### 2. Run Automated FastAPI Tests
 ```bash
-pytest web/api/tests -v
+pytest web/api/_tests/test_api.py -v
 ```
 
 ### 3. Run Next.js Front End
@@ -58,5 +58,4 @@ npm run dev
 | :--- | :--- | :--- | :--- |
 | `NEXT_PUBLIC_API_URL` | `web/.env.local` / Vercel | Defaults to `/api` on Vercel; set to `http://127.0.0.1:8000` locally | `/api` |
 | `DATABASE_URL` | Vercel Env / `.env` | PostgreSQL connection string; falls back to `/tmp/guestpost.db` | `postgresql+psycopg2://...` |
-| `OPENPAGERANK_API_KEY` | Vercel Env / `.env` | Optional $0 Open PageRank key (falls back to Tranco + Calibrated Model when unset) | `your-free-api-key` |
 | `ALLOWED_ORIGINS` | Vercel Env / `.env` | Comma-separated CORS allowed origins | `https://your-app.vercel.app` |

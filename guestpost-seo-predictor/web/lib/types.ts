@@ -68,9 +68,6 @@ export interface PredictResponse {
 
 export interface WebsiteEvalRequest {
   url: string;
-  manual_ahrefs_dr?: number | null;
-  manual_semrush_as?: number | null;
-  manual_organic_traffic?: number | null;
 }
 
 export interface WebsiteCheckItem {
@@ -100,7 +97,7 @@ export interface WaybackTelemetry {
   available: boolean;
   first_seen: string | null;
   age_years: number | null;
-  captures_30d: number;
+  captures_180d: number;
 }
 
 export interface RdapTelemetry {
@@ -115,11 +112,14 @@ export interface TrancoTelemetry {
   date: string | null;
 }
 
-export interface OpenPageRankTelemetry {
+export interface WikipediaTelemetry {
   available: boolean;
-  configured: boolean;
-  page_rank: number | null;
-  global_rank: number | null;
+  mentions: number;
+}
+
+export interface DnsTelemetry {
+  available: boolean;
+  has_spf: boolean;
 }
 
 export interface WebsiteEvalResponse {
@@ -134,20 +134,20 @@ export interface WebsiteEvalResponse {
   authority_source: string;
   spam_risk_score: number;
   indexed_pages_sitemap: number;
+  sitemap_is_partial: boolean;
   has_sitemap: boolean;
   has_robots: boolean;
   has_hsts: boolean;
   has_schema_jsonld: boolean;
+  is_reregistered: boolean;
   response_time_ms: number;
   fit_verdict: string;
   common_crawl: CommonCrawlTelemetry;
   wayback: WaybackTelemetry;
   rdap: RdapTelemetry;
   tranco: TrancoTelemetry;
-  open_pagerank: OpenPageRankTelemetry;
-  manual_ahrefs_dr: number | null;
-  manual_semrush_as: number | null;
-  manual_organic_traffic: number | null;
+  wikipedia: WikipediaTelemetry;
+  dns: DnsTelemetry;
   publisher_requirements: TargetWebsiteRequirements;
   website_checks: WebsiteCheckItem[];
   telemetry_series: TelemetryPoint[];

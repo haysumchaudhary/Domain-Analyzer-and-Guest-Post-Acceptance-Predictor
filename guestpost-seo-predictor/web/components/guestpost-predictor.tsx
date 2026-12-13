@@ -549,7 +549,8 @@ export default function GuestPostPredictor() {
                   </h3>
                   <p className="text-xs text-zinc-600">
                     Every score displays its live source (RDAP, Wayback, Common
-                    Crawl, Sitemap, Tranco) with zero inflated multipliers.
+                    Crawl, Sitemap, Tranco, Wikipedia &amp; DNS) with zero
+                    inflated multipliers.
                   </p>
                   <button
                     type="button"

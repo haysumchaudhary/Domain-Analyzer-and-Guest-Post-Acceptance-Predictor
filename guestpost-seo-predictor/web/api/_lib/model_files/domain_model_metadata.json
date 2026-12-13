@@ -1,0 +1,118 @@
+{
+  "model_version": "gpq-domain-2.1.0",
+  "trained_at": "2026-12-13T12:01:55.918600+00:00",
+  "seed": 42,
+  "benchmark_domains_count": 35,
+  "train_rows": 27,
+  "test_rows": 8,
+  "feature_columns": [
+    "cc_captures",
+    "cc_unique_urls",
+    "cc_subdomains",
+    "cc_200_ratio",
+    "cc_available",
+    "wayback_age_years",
+    "wb_180d_captures",
+    "rdap_age_years",
+    "effective_age_years",
+    "is_reregistered",
+    "sitemap_url_count_log",
+    "has_sitemap",
+    "has_robots",
+    "has_https",
+    "has_hsts",
+    "has_schema_jsonld",
+    "has_canonical",
+    "has_meta_desc",
+    "has_og_tags",
+    "internal_links",
+    "external_links",
+    "outbound_link_ratio",
+    "ttfb_ms",
+    "wiki_mentions_log",
+    "has_spf_dns"
+  ],
+  "winning_model": "GradientBoosting",
+  "cv_comparison": [
+    {
+      "model": "Ridge",
+      "cv_mae_mean": 11.488,
+      "cv_mae_std": 3.307,
+      "cv_r2_mean": 0.395
+    },
+    {
+      "model": "RandomForest",
+      "cv_mae_mean": 9.22,
+      "cv_mae_std": 2.085,
+      "cv_r2_mean": 0.515
+    },
+    {
+      "model": "ExtraTrees",
+      "cv_mae_mean": 8.639,
+      "cv_mae_std": 4.937,
+      "cv_r2_mean": 0.524
+    },
+    {
+      "model": "GradientBoosting",
+      "cv_mae_mean": 8.382,
+      "cv_mae_std": 3.727,
+      "cv_r2_mean": 0.448
+    }
+  ],
+  "test_metrics": {
+    "mae": 10.257,
+    "rmse": 16.037,
+    "r2": 0.192,
+    "spearman_rho": 0.524
+  },
+  "held_out_predictions": [
+    {
+      "domain": "danluu.com",
+      "tier_group": "Tier 3 Mid-Tier",
+      "anchor": 57.0,
+      "predicted": 62.4
+    },
+    {
+      "domain": "fabiensanglard.net",
+      "tier_group": "Tier 4 Small",
+      "anchor": 35.0,
+      "predicted": 74.0
+    },
+    {
+      "domain": "wired.com",
+      "tier_group": "Tier 1 Global",
+      "anchor": 91.0,
+      "predicted": 92.2
+    },
+    {
+      "domain": "mozilla.org",
+      "tier_group": "Tier 1 Global",
+      "anchor": 93.0,
+      "predicted": 87.5
+    },
+    {
+      "domain": "kinsta.com",
+      "tier_group": "Tier 2 Established",
+      "anchor": 76.0,
+      "predicted": 72.2
+    },
+    {
+      "domain": "martinfowler.com",
+      "tier_group": "Tier 3 Mid-Tier",
+      "anchor": 67.0,
+      "predicted": 88.0
+    },
+    {
+      "domain": "searchenginejournal.com",
+      "tier_group": "Tier 2 Established",
+      "anchor": 82.0,
+      "predicted": 83.9
+    },
+    {
+      "domain": "realpython.com",
+      "tier_group": "Tier 3 Mid-Tier",
+      "anchor": 68.0,
+      "predicted": 63.7
+    }
+  ]
+}

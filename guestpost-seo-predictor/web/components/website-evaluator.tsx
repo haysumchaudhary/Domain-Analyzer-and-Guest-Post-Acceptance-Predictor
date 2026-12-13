@@ -13,7 +13,6 @@ import {
   Link2,
   Loader2,
   ShieldAlert,
-  SlidersHorizontal,
   TrendingUp,
   XCircle,
 } from "lucide-react";
@@ -38,10 +37,6 @@ export default function WebsiteEvaluator({
   onProceedToArticle,
 }: WebsiteEvaluatorProps) {
   const [urlInput, setUrlInput] = useState(activeWebsite?.domain ?? "");
-  const [showManualInputs, setShowManualInputs] = useState(false);
-  const [manualDr, setManualDr] = useState("");
-  const [manualAs, setManualAs] = useState("");
-  const [manualTraffic, setManualTraffic] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,14 +46,7 @@ export default function WebsiteEvaluator({
     setLoading(true);
     setError(null);
     try {
-      const data = await evaluateWebsite({
-        url: urlInput.trim(),
-        manual_ahrefs_dr: manualDr.trim() ? Number(manualDr) : null,
-        manual_semrush_as: manualAs.trim() ? Number(manualAs) : null,
-        manual_organic_traffic: manualTraffic.trim()
-          ? Number(manualTraffic)
-          : null,
-      });
+      const data = await evaluateWebsite(urlInput.trim());
       onEvaluated(data);
     } catch (err) {
       setError(
@@ -81,18 +69,8 @@ export default function WebsiteEvaluator({
             htmlFor="website-domain-input"
             className="text-xs font-semibold uppercase tracking-wide text-zinc-500"
           >
-            Analyze Target Publisher Website (Open Telemetry)
+            Analyze Target Publisher Website (Live Open Telemetry)
           </label>
-          <button
-            type="button"
-            onClick={() => setShowManualInputs((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0D0D10] shadow-sm transition hover:bg-zinc-100"
-          >
-            <SlidersHorizontal className="h-3 w-3" />
-            {showManualInputs
-              ? "Hide Ahrefs / Semrush Inputs"
-              : "Paste Verified Ahrefs / Semrush (Optional)"}
-          </button>
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -125,68 +103,11 @@ export default function WebsiteEvaluator({
           </button>
         </div>
 
-        {showManualInputs && (
-          <div className="grid grid-cols-1 gap-3 border-t border-zinc-200 pt-3 sm:grid-cols-3">
-            <div>
-              <label
-                htmlFor="manual_ahrefs_dr"
-                className="mb-1 block text-[11px] font-medium text-zinc-600"
-              >
-                Verified Ahrefs DR (0–100)
-              </label>
-              <input
-                id="manual_ahrefs_dr"
-                type="number"
-                min={0}
-                max={100}
-                value={manualDr}
-                onChange={(e) => setManualDr(e.target.value)}
-                placeholder="Optional"
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="manual_semrush_as"
-                className="mb-1 block text-[11px] font-medium text-zinc-600"
-              >
-                Verified Semrush AS (0–100)
-              </label>
-              <input
-                id="manual_semrush_as"
-                type="number"
-                min={0}
-                max={100}
-                value={manualAs}
-                onChange={(e) => setManualAs(e.target.value)}
-                placeholder="Optional"
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="manual_organic_traffic"
-                className="mb-1 block text-[11px] font-medium text-zinc-600"
-              >
-                Verified Monthly Organic Traffic
-              </label>
-              <input
-                id="manual_organic_traffic"
-                type="number"
-                min={0}
-                value={manualTraffic}
-                onChange={(e) => setManualTraffic(e.target.value)}
-                placeholder="Optional (e.g. 25000)"
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold"
-              />
-            </div>
-          </div>
-        )}
-
         <p className="text-[11px] text-zinc-500">
           100% free open telemetry: queries Common Crawl CDX, Wayback Machine
-          CDX, Public RDAP, Tranco Top-1M, XML Sitemaps, and optional
-          OpenPageRank. No fabricated traffic or backlink multipliers.
+          CDX, direct Verisign/IANA RDAP, Tranco Top-1M, Wikipedia citations,
+          DoH DNS, and exact XML Sitemaps. Zero paid keys or fabricated
+          multipliers.
         </p>
       </form>
 
@@ -277,13 +198,10 @@ export default function WebsiteEvaluator({
                 <span className="text-xs font-semibold text-zinc-400">/100</span>
               </div>
               <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
-                {activeWebsite.manual_ahrefs_dr !== null ||
-                activeWebsite.manual_semrush_as !== null
-                  ? "Source: Editor Verified Input"
-                  : activeWebsite.open_pagerank.available
-                  ? "Source: OpenPageRank + Model"
-                  : activeWebsite.tranco.rank
+                {activeWebsite.tranco.rank
                   ? "Source: Tranco + Calibrated Model"
+                  : activeWebsite.wikipedia.mentions >= 5
+                  ? "Source: Wikipedia + Model"
                   : "Estimated via Calibrated Model"}
               </span>
             </div>
@@ -294,7 +212,9 @@ export default function WebsiteEvaluator({
               </div>
               <div className="mt-1 text-2xl font-black text-[#0D0D10]">
                 {activeWebsite.has_sitemap
-                  ? formatCompact(activeWebsite.indexed_pages_sitemap)
+                  ? `${formatCompact(activeWebsite.indexed_pages_sitemap)}${
+                      activeWebsite.sitemap_is_partial ? "+" : ""
+                    }`
                   : "None"}
               </div>
               <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
@@ -318,51 +238,25 @@ export default function WebsiteEvaluator({
 
             <div className="rounded-2xl bg-[#F5F5F7] p-4">
               <div className="text-[11px] font-medium text-zinc-500">
-                Wayback Age &amp; Spam Risk
+                RDAP Age &amp; Spam Risk
               </div>
               <div className="mt-1 text-2xl font-black text-[#0D0D10]">
-                {activeWebsite.wayback.age_years !== null
-                  ? `${activeWebsite.wayback.age_years}y`
-                  : activeWebsite.rdap.age_years !== null
+                {activeWebsite.rdap.age_years !== null
                   ? `${activeWebsite.rdap.age_years}y`
+                  : activeWebsite.wayback.age_years !== null
+                  ? `${activeWebsite.wayback.age_years}y`
                   : "New"}
                 <span className="ml-1.5 text-xs font-bold text-zinc-500">
                   · {activeWebsite.spam_risk_score}% risk
                 </span>
               </div>
               <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
-                Source: Wayback CDX / RDAP
+                {activeWebsite.is_reregistered
+                  ? "RDAP Re-registered"
+                  : "Source: RDAP / Wayback"}
               </span>
             </div>
           </div>
-
-          {/* Optional Verified Third-Party Metrics Strip */}
-          {(activeWebsite.manual_ahrefs_dr !== null ||
-            activeWebsite.manual_semrush_as !== null ||
-            activeWebsite.manual_organic_traffic !== null) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-xs">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="font-bold text-[#0D0D10]">
-                  Editor Verified Metrics:
-                </span>
-                {activeWebsite.manual_ahrefs_dr !== null && (
-                  <span>Ahrefs DR: {activeWebsite.manual_ahrefs_dr}</span>
-                )}
-                {activeWebsite.manual_semrush_as !== null && (
-                  <span>Semrush AS: {activeWebsite.manual_semrush_as}</span>
-                )}
-                {activeWebsite.manual_organic_traffic !== null && (
-                  <span>
-                    Organic Traffic:{" "}
-                    {activeWebsite.manual_organic_traffic.toLocaleString()}/mo
-                  </span>
-                )}
-              </div>
-              <span className="rounded-md bg-[#F5F5F7] px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
-                Source: Editor Verified Input
-              </span>
-            </div>
-          )}
 
           {/* Derived Target Publisher Requirements */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-4">
