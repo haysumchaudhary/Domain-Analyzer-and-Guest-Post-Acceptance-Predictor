@@ -13,9 +13,9 @@ Browser (Next.js App Router, Tailwind CSS, TypeScript)
                                                 └──> PostgreSQL (DATABASE_URL) or /tmp/guestpost.db
 ```
 
-- **`web/`** — Next.js 14 TypeScript + Tailwind CSS UI implementing all 5 AI states (Empty, Loading skeleton, Success, Low-Confidence Close Call, Error), URL draft importer, sample pitch presets, session history, feedback loop, and PSI drift dashboard.
-- **`web/api/`** — FastAPI Python Serverless backend (`index.py`, `main.py`, `schemas.py`, `models.py`, `database.py`, `diagnostics.py`, `feature_extractor.py`, `scrape_corpus.py`), persisted `.joblib` pipelines (`web/api/model_files/`), Alembic migrations (`web/api/alembic/`), retraining export script, and `pytest` suite (`web/api/tests/test_api.py`).
-- **`ml/`** — Dataset builder (`build_dataset.py`), shared feature extractor (`feature_extractor.py`), polite scraper (`scrape_corpus.py`), and leak-proof CV/GridSearchCV training & evaluation pipeline (`train_pipeline.py`).
+- **`web/`** — Next.js 14 TypeScript + Tailwind CSS monochrome UI featuring live Open-Telemetry Website Evaluation (Common Crawl CDX, Wayback CDX, RDAP, XML Sitemaps, Tranco Top-1M, optional Open PageRank & Editor-Verified DR/AS overrides, per-metric `Source:` badges, 0–100 telemetry spline chart), Article Evaluation synced to publisher requirements (all 5 AI states), Session History, Feedback Loop, and Dual PSI Drift monitoring.
+- **`web/api/`** — FastAPI Python Serverless backend (`index.py`, `main.py`, `schemas.py`, `models.py`, `database.py`, `open_telemetry.py`, `website_analyzer.py`, `diagnostics.py`, `feature_extractor.py`, `scrape_corpus.py`), persisted `.joblib` pipelines (`web/api/model_files/`), Alembic migrations (`web/api/alembic/`), retraining export script, and `pytest` suite (`web/api/tests/test_api.py`).
+- **`ml/`** — Dataset builders (`build_dataset.py`, `train_domain_authority.py`), shared feature extractor (`feature_extractor.py`), polite scraper (`scrape_corpus.py`), and leak-proof CV/GridSearchCV training pipelines (`train_pipeline.py`, `train_domain_authority.py`).
 - **`docs/`** — [Model Card](docs/MODEL_CARD.md), [Technical Report](docs/TECHNICAL_REPORT.md), [Responsible AI Register](docs/RESPONSIBLE_AI_REGISTER.md), [UI/UX Design](docs/UI_UX_DESIGN.md), [Deployment Runbook](docs/DEPLOYMENT.md), and diagnostic plots.
 
 ## Deploy Live on Vercel (Single Project)
@@ -29,8 +29,11 @@ Browser (Next.js App Router, Tailwind CSS, TypeScript)
 
 ### 1. Train ML Pipelines & Run FastAPI Standalone
 ```bash
-# Train & export scikit-learn .joblib pipelines into web/api/model_files/
+# Train & export article acceptance + engagement pipelines
 python -m ml.train_pipeline
+
+# Collect/retrain calibrated domain authority model (use --retrain-only to reuse cached CSV)
+python -m ml.train_domain_authority --retrain-only
 
 # Run FastAPI standalone on port 8000
 cd web
@@ -55,4 +58,5 @@ npm run dev
 | :--- | :--- | :--- | :--- |
 | `NEXT_PUBLIC_API_URL` | `web/.env.local` / Vercel | Defaults to `/api` on Vercel; set to `http://127.0.0.1:8000` locally | `/api` |
 | `DATABASE_URL` | Vercel Env / `.env` | PostgreSQL connection string; falls back to `/tmp/guestpost.db` | `postgresql+psycopg2://...` |
+| `OPENPAGERANK_API_KEY` | Vercel Env / `.env` | Optional $0 Open PageRank key (falls back to Tranco + Calibrated Model when unset) | `your-free-api-key` |
 | `ALLOWED_ORIGINS` | Vercel Env / `.env` | Comma-separated CORS allowed origins | `https://your-app.vercel.app` |
