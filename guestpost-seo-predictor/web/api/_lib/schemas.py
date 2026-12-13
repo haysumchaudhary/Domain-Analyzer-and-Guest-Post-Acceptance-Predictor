@@ -154,6 +154,17 @@ class OpenPageRankTelemetry(BaseModel):
     page_rank: float | None
     domain_rating: int | None
     global_rank: int | None
+    note: str = ""
+
+
+class TrafficTelemetry(BaseModel):
+    available: bool
+    configured: bool
+    monthly_visits: int | None
+    organic_share_pct: float | None
+    global_rank: int | None
+    country: str | None = None
+    note: str = ""
 
 
 class WebsiteEvalResponse(BaseModel):
@@ -166,10 +177,10 @@ class WebsiteEvalResponse(BaseModel):
     calibrated_authority_score: int
     authority_tier: str
     authority_source: str
-    link_domain_rating: int | None
-    link_rating_source: str
-    traffic_visibility_tier: str
-    traffic_visibility_source: str
+    domain_rating: int | None
+    domain_rating_source: str
+    monthly_traffic: int | None
+    monthly_traffic_source: str
     spam_risk_score: int
     indexed_pages_sitemap: int
     sitemap_is_partial: bool
@@ -187,6 +198,7 @@ class WebsiteEvalResponse(BaseModel):
     wikipedia: WikipediaTelemetry
     dns: DnsTelemetry
     open_pagerank: OpenPageRankTelemetry
+    traffic: TrafficTelemetry
     publisher_requirements: TargetWebsiteRequirements
     website_checks: list[WebsiteCheckItem]
     telemetry_series: list[TelemetryPoint]

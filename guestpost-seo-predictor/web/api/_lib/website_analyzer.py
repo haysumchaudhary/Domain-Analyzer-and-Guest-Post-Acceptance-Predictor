@@ -73,6 +73,7 @@ def evaluate_website(
     wiki = tel["wikipedia"]
     dns_spf = tel["dns"]
     opr = tel["open_pagerank"]
+    trf = tel["traffic"]
     is_rereg = bool(tel["is_reregistered"])
 
     detected_niche = _detect_niche(
@@ -102,40 +103,32 @@ def evaluate_website(
             ),
         )
 
-    # 2. Combine calibrated ML model with OpenPageRank, Tranco Global Rank & Wikipedia citations
+    # 2. Domain Rating (OpenPageRank API) & Monthly Traffic (SameAPI) + Calibrated Authority
     wiki_mentions = int(wiki.get("mentions", 0))
     if opr["available"] and opr["domain_rating"] is not None:
-        link_domain_rating: int | None = int(opr["domain_rating"])
-        link_rating_source = "Source: OpenPageRank API (Common Crawl)"
-    elif opr["configured"]:
-        link_domain_rating = None
-        link_rating_source = "OpenPageRank: Unavailable / Unindexed"
+        domain_rating: int | None = int(opr["domain_rating"])
+        domain_rating_source = "Source: OpenPageRank API"
     else:
-        link_domain_rating = None
-        link_rating_source = "Requires free OPENPAGERANK_API_KEY ($0)"
+        domain_rating = None
+        domain_rating_source = opr.get("note") or (
+            "OpenPageRank: Unavailable"
+            if opr["configured"]
+            else "Set free OPENPAGERANK_API_KEY ($0)"
+        )
 
-    if tr["available"] and tr["rank"] is not None:
-        tr_rank = int(tr["rank"])
-        if tr_rank <= 1_000:
-            traffic_visibility_tier = "Top 1K Global Reach"
-        elif tr_rank <= 10_000:
-            traffic_visibility_tier = "Top 10K High Reach"
-        elif tr_rank <= 100_000:
-            traffic_visibility_tier = "Top 100K Mid-Tier Reach"
-        elif tr_rank <= 1_000_000:
-            traffic_visibility_tier = "Top 1M Ranked Reach"
+    if trf["available"] and trf["monthly_visits"] is not None:
+        monthly_traffic: int | None = int(trf["monthly_visits"])
+        if trf.get("organic_share_pct") is not None:
+            monthly_traffic_source = f"Source: SameAPI ({trf['organic_share_pct']}% search)"
         else:
-            traffic_visibility_tier = "Top 2M Emerging Reach"
-        traffic_visibility_source = "Source: Tranco Top-1M"
-    elif wiki_mentions >= 10:
-        traffic_visibility_tier = f"Niche Cited ({wiki_mentions:,} Wiki)"
-        traffic_visibility_source = "Source: Wikipedia Citations"
-    elif sm["has_sitemap"] and sm["sitemap_url_count"] >= 50:
-        traffic_visibility_tier = "Unranked (< Top-1M Reach)"
-        traffic_visibility_source = "Source: Tranco Top-1M + Sitemap"
+            monthly_traffic_source = "Source: SameAPI Traffic API"
     else:
-        traffic_visibility_tier = "Minimal / Unranked Reach"
-        traffic_visibility_source = "Source: Tranco Top-1M"
+        monthly_traffic = None
+        monthly_traffic_source = trf.get("note") or (
+            "SameAPI: Unavailable"
+            if trf["configured"]
+            else "Set free SAMEAPI_API_KEY (sameapi.io, No CC)"
+        )
 
     if opr["available"] and opr["domain_rating"] is not None and tr["available"] and tr["rank"] is not None:
         tr_100 = _tranco_rank_to_authority(int(tr["rank"]))
@@ -160,7 +153,6 @@ def evaluate_website(
         calibrated_authority = int(round(0.45 * wiki_scale + 0.55 * min(ml_score, 68.0)))
         authority_source = "Wikipedia Citations + Calibrated Model"
     else:
-        # Unranked in Tranco Top-1M & low external citations: prevent inflating small/re-registered sites
         cap = 40.0 if is_rereg else 48.0
         calibrated_authority = int(round(min(ml_score, cap)))
         authority_source = "Calibrated Model (RDAP + Wayback + Common Crawl + Sitemap)"
@@ -379,10 +371,10 @@ def evaluate_website(
         "calibrated_authority_score": calibrated_authority,
         "authority_tier": authority_tier,
         "authority_source": authority_source,
-        "link_domain_rating": link_domain_rating,
-        "link_rating_source": link_rating_source,
-        "traffic_visibility_tier": traffic_visibility_tier,
-        "traffic_visibility_source": traffic_visibility_source,
+        "domain_rating": domain_rating,
+        "domain_rating_source": domain_rating_source,
+        "monthly_traffic": monthly_traffic,
+        "monthly_traffic_source": monthly_traffic_source,
         "spam_risk_score": spam_risk_score,
         "indexed_pages_sitemap": int(sm["sitemap_url_count"]),
         "sitemap_is_partial": bool(sm.get("is_partial", False)),
@@ -400,6 +392,7 @@ def evaluate_website(
         "wikipedia": wiki,
         "dns": dns_spf,
         "open_pagerank": opr,
+        "traffic": trf,
         "publisher_requirements": reqs,
         "website_checks": checks,
         "telemetry_series": telemetry_series,

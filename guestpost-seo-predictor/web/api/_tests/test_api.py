@@ -192,21 +192,34 @@ def test_api_evaluate_website_open_telemetry(
             return 200, {}, '{"query":{"searchinfo":{"totalhits":12}}}', 22.0
         if "cloudflare-dns.com" in url:
             return 200, {}, '{"Answer":[{"data":"\\"v=spf1 include:_spf.google.com ~all\\""}]}', 15.0
-        if "openpagerank.com" in url:
-            return 200, {}, '{"response":[{"page_rank_decimal":6.42,"rank":"12890"}]}', 22.0
+        if "openpagerank" in url:
+            return (
+                200,
+                {},
+                '{"response":[{"status_code":200,"page_rank_decimal":6.42,"rank":"12890"}]}',
+                22.0,
+            )
+        if "sameapi.io" in url:
+            return (
+                200,
+                {},
+                '{"success":true,"visits":{"estimated_monthly_visits":48500},"traffic_sources":{"search":0.64},"global_rank":14500,"country":"US"}',
+                25.0,
+            )
         return 200, {"strict-transport-security": "max-age=31536000"}, sample_html, 120.0
 
     monkeypatch.setattr(open_telemetry, "_http_get", fake_http_get)
     monkeypatch.delenv("OPENPAGERANK_API_KEY", raising=False)
+    monkeypatch.delenv("SAMEAPI_API_KEY", raising=False)
     res = client.post("/api/evaluate-website", json={"url": "example.com"})
     assert res.status_code == 200
     body = res.json()
     assert body["domain"] == "example.com"
     assert 0 <= body["calibrated_authority_score"] <= 100
-    assert body["link_domain_rating"] is None
-    assert body["open_pagerank"]["configured"] is False
-    assert "OPENPAGERANK_API_KEY" in body["link_rating_source"]
-    assert body["traffic_visibility_tier"] == "Top 100K Mid-Tier Reach"
+    assert body["domain_rating"] is None
+    assert body["monthly_traffic"] is None
+    assert "OPENPAGERANK_API_KEY" in body["domain_rating_source"]
+    assert "SAMEAPI_API_KEY" in body["monthly_traffic_source"]
     # Exact sum of child sitemaps: 2 + 1 = 3 (no fake multipliers!)
     assert body["indexed_pages_sitemap"] == 3
     assert body["sitemap_is_partial"] is False
@@ -222,14 +235,18 @@ def test_api_evaluate_website_open_telemetry(
     assert len(body["website_checks"]) == 6
     assert all("source" in chk for chk in body["website_checks"])
 
-    # With $0 OPENPAGERANK_API_KEY configured
-    monkeypatch.setenv("OPENPAGERANK_API_KEY", "test-free-key")
+    # With $0 OPENPAGERANK_API_KEY + SAMEAPI_API_KEY configured
+    monkeypatch.setenv("OPENPAGERANK_API_KEY", "test-free-opr-key")
+    monkeypatch.setenv("SAMEAPI_API_KEY", "test-free-sameapi-key")
     opr_res = client.post("/api/evaluate-website", json={"url": "example.com"})
     assert opr_res.status_code == 200
     opr_body = opr_res.json()
     assert opr_body["open_pagerank"]["available"] is True
-    assert opr_body["link_domain_rating"] == 64
-    assert "OpenPageRank" in opr_body["link_rating_source"]
+    assert opr_body["domain_rating"] == 64
+    assert "OpenPageRank" in opr_body["domain_rating_source"]
+    assert opr_body["traffic"]["available"] is True
+    assert opr_body["monthly_traffic"] == 48500
+    assert "SameAPI" in opr_body["monthly_traffic_source"]
 
     bad_res = client.post("/api/evaluate-website", json={"url": "invalidhost"})
     assert bad_res.status_code == 400

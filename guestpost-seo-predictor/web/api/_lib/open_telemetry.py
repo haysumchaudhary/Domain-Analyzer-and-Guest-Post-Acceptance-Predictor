@@ -551,7 +551,7 @@ def fetch_dns_spf_signal(root_domain: str) -> dict[str, Any]:
 
 
 def fetch_open_pagerank(root_domain: str) -> dict[str, Any]:
-    """Query $0 Open PageRank API when OPENPAGERANK_API_KEY is configured."""
+    """Query $0 Open PageRank API (openpagerank.keywordseverywhere.com) when configured."""
     api_key = os.getenv("OPENPAGERANK_API_KEY", "").strip()
     if not api_key:
         return {
@@ -560,26 +560,50 @@ def fetch_open_pagerank(root_domain: str) -> dict[str, Any]:
             "page_rank": None,
             "domain_rating": None,
             "global_rank": None,
+            "note": "Set free OPENPAGERANK_API_KEY ($0 at openpagerank.keywordseverywhere.com)",
         }
     try:
         _, _, raw, _ = _http_get(
-            f"https://openpagerank.com/api/v1.0/getPageRank?domains%5B0%5D={root_domain}",
-            timeout=2.6,
+            f"https://openpagerank.keywordseverywhere.com/api/v1.0/getPageRank?domains%5B0%5D={quote(root_domain)}",
+            timeout=2.8,
             max_bytes=20_000,
-            headers={**API_HEADERS, "API-OPR": api_key},
+            headers={**BROWSER_HEADERS, "Accept": "application/json", "API-OPR": api_key},
         )
         data = json.loads(raw)
         rows = data.get("response", [])
-        if rows and rows[0].get("page_rank_decimal") is not None:
-            pr = float(rows[0]["page_rank_decimal"])
-            dr = int(round(min(100.0, max(0.0, pr * 10.0))))
-            rk = rows[0].get("rank")
+        if rows and isinstance(rows[0], dict):
+            row = rows[0]
+            inner_code = int(row.get("status_code") or 200)
+            if inner_code == 200 and row.get("page_rank_decimal") is not None:
+                pr = float(row["page_rank_decimal"])
+                dr = int(round(min(100.0, max(0.0, pr * 10.0))))
+                rk = row.get("rank")
+                return {
+                    "available": True,
+                    "configured": True,
+                    "page_rank": round(pr, 2),
+                    "domain_rating": dr,
+                    "global_rank": int(rk) if rk and str(rk).isdigit() else None,
+                    "note": "Live OpenPageRank Web-Graph Rating",
+                }
+            if inner_code == 404:
+                return {
+                    "available": False,
+                    "configured": True,
+                    "page_rank": None,
+                    "domain_rating": None,
+                    "global_rank": None,
+                    "note": "Domain not found in OpenPageRank graph",
+                }
+    except HTTPError as he:
+        if he.code in {401, 403}:
             return {
-                "available": True,
+                "available": False,
                 "configured": True,
-                "page_rank": round(pr, 2),
-                "domain_rating": dr,
-                "global_rank": int(rk) if rk and str(rk).isdigit() else None,
+                "page_rank": None,
+                "domain_rating": None,
+                "global_rank": None,
+                "note": "Invalid/legacy OPR key — mint free key at openpagerank.keywordseverywhere.com",
             }
     except Exception:
         pass
@@ -589,7 +613,97 @@ def fetch_open_pagerank(root_domain: str) -> dict[str, Any]:
         "page_rank": None,
         "domain_rating": None,
         "global_rank": None,
+        "note": "OpenPageRank API unreachable",
     }
+
+
+def fetch_sameapi_traffic(root_domain: str) -> dict[str, Any]:
+    """Query SameAPI ($0 free tier, no credit card) for website monthly traffic when configured."""
+    api_key = os.getenv("SAMEAPI_API_KEY", "").strip()
+    if not api_key:
+        return {
+            "available": False,
+            "configured": False,
+            "monthly_visits": None,
+            "organic_share_pct": None,
+            "global_rank": None,
+            "country": None,
+            "note": "Set free SAMEAPI_API_KEY ($0 at sameapi.io, no credit card)",
+        }
+    try:
+        _, _, raw, _ = _http_get(
+            f"https://sameapi.io/api/v1/lookup/{quote(root_domain)}",
+            timeout=3.0,
+            max_bytes=50_000,
+            headers={**BROWSER_HEADERS, "Accept": "application/json", "X-API-Key": api_key},
+        )
+        data = json.loads(raw)
+        payload = data.get("data") if isinstance(data.get("data"), dict) else data
+        visits_obj = payload.get("visits") if isinstance(payload.get("visits"), dict) else {}
+        monthly = (
+            visits_obj.get("estimated_monthly_visits")
+            or payload.get("monthly_visits")
+            or payload.get("estimated_monthly_visits")
+        )
+        if monthly is None and isinstance(visits_obj.get("monthly_breakdown"), list) and visits_obj["monthly_breakdown"]:
+            monthly = visits_obj["monthly_breakdown"][0].get("visits")
+
+        sources = payload.get("traffic_sources") if isinstance(payload.get("traffic_sources"), dict) else {}
+        search_raw = sources.get("search")
+        organic_share_pct: float | None = None
+        if isinstance(search_raw, (int, float)):
+            organic_share_pct = round(
+                float(search_raw) * 100.0 if float(search_raw) <= 1.0 else float(search_raw), 1
+            )
+
+        gr = payload.get("global_rank")
+        if gr is None and isinstance(payload.get("rank"), dict):
+            gr = payload["rank"].get("global")
+
+        if monthly is not None:
+            return {
+                "available": True,
+                "configured": True,
+                "monthly_visits": max(0, int(round(float(monthly)))),
+                "organic_share_pct": organic_share_pct,
+                "global_rank": int(gr) if isinstance(gr, (int, float)) or (isinstance(gr, str) and gr.isdigit()) else None,
+                "country": payload.get("country"),
+                "note": "Live SameAPI Traffic Estimate",
+            }
+        return {
+            "available": False,
+            "configured": True,
+            "monthly_visits": None,
+            "organic_share_pct": None,
+            "global_rank": None,
+            "country": None,
+            "note": "Domain unindexed in SameAPI dataset",
+        }
+    except HTTPError as he:
+        note = (
+            "Invalid SameAPI key — check SAMEAPI_API_KEY"
+            if he.code in {401, 403}
+            else ("SameAPI quota reached" if he.code in {402, 429} else f"SameAPI HTTP {he.code}")
+        )
+        return {
+            "available": False,
+            "configured": True,
+            "monthly_visits": None,
+            "organic_share_pct": None,
+            "global_rank": None,
+            "country": None,
+            "note": note,
+        }
+    except Exception:
+        return {
+            "available": False,
+            "configured": True,
+            "monthly_visits": None,
+            "organic_share_pct": None,
+            "global_rank": None,
+            "country": None,
+            "note": "SameAPI unavailable",
+        }
 
 
 def collect_domain_telemetry(
@@ -676,9 +790,19 @@ def collect_domain_telemetry(
         "page_rank": None,
         "domain_rating": None,
         "global_rank": None,
+        "note": "OpenPageRank timed out",
+    }
+    trf_default = {
+        "available": False,
+        "configured": bool(os.getenv("SAMEAPI_API_KEY", "").strip()),
+        "monthly_visits": None,
+        "organic_share_pct": None,
+        "global_rank": None,
+        "country": None,
+        "note": "SameAPI timed out",
     }
 
-    pool = ThreadPoolExecutor(max_workers=8)
+    pool = ThreadPoolExecutor(max_workers=9)
     try:
         f_cc = pool.submit(fetch_common_crawl_signal, root_domain)
         f_wb = pool.submit(fetch_wayback_signal, root_domain)
@@ -687,10 +811,11 @@ def collect_domain_telemetry(
         f_wk = pool.submit(fetch_wikipedia_mentions, root_domain)
         f_dns = pool.submit(fetch_dns_spf_signal, root_domain)
         f_opr = pool.submit(fetch_open_pagerank, root_domain)
+        f_trf = pool.submit(fetch_sameapi_traffic, root_domain)
         f_tr = pool.submit(fetch_tranco_signal, root_domain) if include_tranco else None
 
-        futs = [f_cc, f_wb, f_rdap, f_sm, f_wk, f_dns, f_opr] + ([f_tr] if f_tr else [])
-        wait(futs, timeout=3.6)
+        futs = [f_cc, f_wb, f_rdap, f_sm, f_wk, f_dns, f_opr, f_trf] + ([f_tr] if f_tr else [])
+        wait(futs, timeout=3.8)
 
         def _safe_res(fut: Any, default: dict[str, Any]) -> dict[str, Any]:
             if fut is None or not fut.done():
@@ -707,6 +832,7 @@ def collect_domain_telemetry(
         wiki = _safe_res(f_wk, wk_default)
         dns_spf = _safe_res(f_dns, dns_default)
         opr = _safe_res(f_opr, opr_default)
+        traffic = _safe_res(f_trf, trf_default)
         tranco = _safe_res(f_tr, tr_default)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
@@ -767,6 +893,7 @@ def collect_domain_telemetry(
         "wikipedia": wiki,
         "dns": dns_spf,
         "open_pagerank": opr,
+        "traffic": traffic,
         "is_reregistered": bool(is_reregistered),
         "features": features,
     }
