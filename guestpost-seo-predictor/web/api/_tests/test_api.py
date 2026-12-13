@@ -191,35 +191,26 @@ def test_api_evaluate_website_open_telemetry(
         if "wikipedia.org" in url:
             return 200, {}, '{"query":{"searchinfo":{"totalhits":12}}}', 22.0
         if "cloudflare-dns.com" in url:
-            return 200, {}, '{"Answer":[{"data":"\\"v=spf1 include:_spf.google.com ~all\\""}]}', 15.0
-        if "openpagerank" in url:
-            return (
-                200,
-                {},
-                '{"response":[{"status_code":200,"page_rank_decimal":6.42,"rank":"12890"}]}',
-                22.0,
-            )
-        if "sameapi.io" in url:
-            return (
-                200,
-                {},
-                '{"success":true,"visits":{"estimated_monthly_visits":48500},"traffic_sources":{"search":0.64},"global_rank":14500,"country":"US"}',
-                25.0,
-            )
+            if "type=MX" in url:
+                return 200, {}, '{"Answer":[{"data":"10 mail.example.com."}]}', 15.0
+            if "type=TXT" in url and "_dmarc." in url:
+                return 200, {}, '{"Answer":[{"data":"\\"v=DMARC1; p=reject\\""}]}', 15.0
+            if "type=TXT" in url:
+                return 200, {}, '{"Answer":[{"data":"\\"v=spf1 include:_spf.google.com ~all\\""}]}', 15.0
+            return 200, {}, '{"Answer":[{"data":"93.184.216.34"}]}', 15.0
         return 200, {"strict-transport-security": "max-age=31536000"}, sample_html, 120.0
 
     monkeypatch.setattr(open_telemetry, "_http_get", fake_http_get)
-    monkeypatch.delenv("OPENPAGERANK_API_KEY", raising=False)
-    monkeypatch.delenv("SAMEAPI_API_KEY", raising=False)
     res = client.post("/api/evaluate-website", json={"url": "example.com"})
     assert res.status_code == 200
     body = res.json()
     assert body["domain"] == "example.com"
-    assert 0 <= body["calibrated_authority_score"] <= 100
-    assert body["domain_rating"] is None
-    assert body["monthly_traffic"] is None
-    assert "OPENPAGERANK_API_KEY" in body["domain_rating_source"]
-    assert "SAMEAPI_API_KEY" in body["monthly_traffic_source"]
+    assert 0 <= body["domain_rating"] <= 100
+    assert body["calibrated_authority_score"] == body["domain_rating"]
+    assert body["monthly_traffic"] > 0
+    assert body["traffic_low"] < body["monthly_traffic"] < body["traffic_high"]
+    assert "Tranco Rank" in body["domain_rating_source"]
+    assert "Tranco Rank" in body["monthly_traffic_source"]
     # Exact sum of child sitemaps: 2 + 1 = 3 (no fake multipliers!)
     assert body["indexed_pages_sitemap"] == 3
     assert body["sitemap_is_partial"] is False
@@ -228,25 +219,31 @@ def test_api_evaluate_website_open_telemetry(
     assert body["rdap"]["available"] is True
     assert body["tranco"]["rank"] == 14500
     assert body["wikipedia"]["mentions"] == 12
+    assert body["dns"]["has_mx"] is True
     assert body["dns"]["has_spf"] is True
+    assert body["dns"]["has_dmarc"] is True
     assert body["is_reregistered"] is False
     assert 0 <= body["spam_risk_score"] <= 100
     assert body["publisher_requirements"]["min_word_count"] >= 600
     assert len(body["website_checks"]) == 6
     assert all("source" in chk for chk in body["website_checks"])
 
-    # With $0 OPENPAGERANK_API_KEY + SAMEAPI_API_KEY configured
-    monkeypatch.setenv("OPENPAGERANK_API_KEY", "test-free-opr-key")
-    monkeypatch.setenv("SAMEAPI_API_KEY", "test-free-sameapi-key")
-    opr_res = client.post("/api/evaluate-website", json={"url": "example.com"})
-    assert opr_res.status_code == 200
-    opr_body = opr_res.json()
-    assert opr_body["open_pagerank"]["available"] is True
-    assert opr_body["domain_rating"] == 64
-    assert "OpenPageRank" in opr_body["domain_rating_source"]
-    assert opr_body["traffic"]["available"] is True
-    assert opr_body["monthly_traffic"] == 48500
-    assert "SameAPI" in opr_body["monthly_traffic_source"]
+    # Optional manual override check
+    ov_res = client.post(
+        "/api/evaluate-website",
+        json={
+            "url": "example.com",
+            "manual_ahrefs_dr": 72,
+            "manual_semrush_as": 68,
+            "manual_organic_traffic": 185000,
+        },
+    )
+    assert ov_res.status_code == 200
+    ov_body = ov_res.json()
+    assert ov_body["domain_rating"] == 70
+    assert ov_body["monthly_traffic"] == 185000
+    assert "Editor Verified Input" in ov_body["domain_rating_source"]
+    assert "Editor Verified Input" in ov_body["monthly_traffic_source"]
 
     bad_res = client.post("/api/evaluate-website", json={"url": "invalidhost"})
     assert bad_res.status_code == 400

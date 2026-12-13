@@ -1,4 +1,4 @@
-"""Calibrated Website & Domain Evaluator for GuestPostIQ (100% real open telemetry + ML)."""
+"""Zero-key Website & Domain Evaluator for GuestPostIQ (open telemetry + ML + Zipf curve)."""
 
 from __future__ import annotations
 
@@ -52,17 +52,30 @@ def _format_compact(num: int) -> str:
     return str(num)
 
 
-def _tranco_rank_to_authority(rank: int) -> float:
-    """Monotonic log-logistic calibration from Tranco Top-1M rank to 0-100 scale."""
+def _tranco_rank_to_dr(rank: int) -> float:
+    """Calibrated log-logistic authority mapping from Tranco global rank to 0-100."""
     log_r = math.log10(max(1, rank))
     return float(100.0 / (1.0 + (log_r / 5.3) ** 2.6))
+
+
+def _zipf_monthly_traffic(rank: int, sitemap_log: float) -> tuple[int, int, int]:
+    """Calibrated Zipf power-law curve adjusted by indexed sitemap depth."""
+    zipf_base = 3.6e10 / (max(1, rank) ** 1.014)
+    sitemap_factor = 0.85 + min(0.30, sitemap_log * 0.03)
+    est = max(1_000, int(round(zipf_base * sitemap_factor)))
+    low = max(500, int(round(est * 0.75)))
+    high = max(low + 500, int(round(est * 1.35)))
+    return est, low, high
 
 
 def evaluate_website(
     raw_url: str,
     domain_model: Any = None,
+    manual_ahrefs_dr: int | None = None,
+    manual_semrush_as: int | None = None,
+    manual_organic_traffic: int | None = None,
 ) -> dict[str, Any]:
-    """Evaluate a publisher domain purely from live open-web telemetry + calibrated ML."""
+    """Evaluate a publisher domain automatically with zero external API keys."""
     tel = collect_domain_telemetry(raw_url, include_tranco=True)
     feats = tel["features"]
     cc = tel["common_crawl"]
@@ -71,16 +84,14 @@ def evaluate_website(
     sm = tel["sitemap"]
     tr = tel["tranco"]
     wiki = tel["wikipedia"]
-    dns_spf = tel["dns"]
-    opr = tel["open_pagerank"]
-    trf = tel["traffic"]
+    dns_mat = tel["dns"]
     is_rereg = bool(tel["is_reregistered"])
 
     detected_niche = _detect_niche(
         f"{tel['site_title']} {tel['meta_description']} {tel['body_excerpt']}"
     )
 
-    # 1. Calibrated ML Authority Prediction (0-100) from real telemetry features
+    # 1. Calibrated ML Score (0-100) from real telemetry features
     if domain_model is not None and hasattr(domain_model, "predict_row"):
         ml_score = min(96.0, max(5.0, float(domain_model.predict_row(feats))))
     elif domain_model is not None and hasattr(domain_model, "predict"):
@@ -103,61 +114,86 @@ def evaluate_website(
             ),
         )
 
-    # 2. Domain Rating (OpenPageRank API) & Monthly Traffic (SameAPI) + Calibrated Authority
     wiki_mentions = int(wiki.get("mentions", 0))
-    if opr["available"] and opr["domain_rating"] is not None:
-        domain_rating: int | None = int(opr["domain_rating"])
-        domain_rating_source = "Source: OpenPageRank API"
-    else:
-        domain_rating = None
-        domain_rating_source = opr.get("note") or (
-            "OpenPageRank: Unavailable"
-            if opr["configured"]
-            else "Set free OPENPAGERANK_API_KEY ($0)"
-        )
+    dns_maturity_pts = (
+        (1.0 if dns_mat.get("has_mx") else 0.0)
+        + (1.5 if dns_mat.get("has_spf") else 0.0)
+        + (1.5 if dns_mat.get("has_dmarc") else 0.0)
+    )
 
-    if trf["available"] and trf["monthly_visits"] is not None:
-        monthly_traffic: int | None = int(trf["monthly_visits"])
-        if trf.get("organic_share_pct") is not None:
-            monthly_traffic_source = f"Source: SameAPI ({trf['organic_share_pct']}% search)"
-        else:
-            monthly_traffic_source = "Source: SameAPI Traffic API"
-    else:
-        monthly_traffic = None
-        monthly_traffic_source = trf.get("note") or (
-            "SameAPI: Unavailable"
-            if trf["configured"]
-            else "Set free SAMEAPI_API_KEY (sameapi.io, No CC)"
-        )
-
-    if opr["available"] and opr["domain_rating"] is not None and tr["available"] and tr["rank"] is not None:
-        tr_100 = _tranco_rank_to_authority(int(tr["rank"]))
-        calibrated_authority = int(
-            round(min(98.0, 0.40 * float(opr["domain_rating"]) + 0.35 * tr_100 + 0.25 * ml_score))
-        )
-        authority_source = "OpenPageRank + Tranco + Calibrated Model"
-    elif opr["available"] and opr["domain_rating"] is not None:
-        calibrated_authority = int(
-            round(min(98.0, 0.55 * float(opr["domain_rating"]) + 0.45 * ml_score))
-        )
-        authority_source = "OpenPageRank API + Calibrated Model"
+    # 2. Automatic Zero-Key Domain Rating (0-100)
+    if manual_ahrefs_dr is not None or manual_semrush_as is not None:
+        vals = [v for v in (manual_ahrefs_dr, manual_semrush_as) if v is not None]
+        domain_rating = int(round(sum(vals) / len(vals)))
+        domain_rating_source = "Source: Editor Verified Input (Ahrefs DR / Semrush AS)"
     elif tr["available"] and tr["rank"] is not None:
-        tr_100 = _tranco_rank_to_authority(int(tr["rank"]))
-        wiki_boost = min(4.0, math.log1p(wiki_mentions) * 0.6) if wiki_mentions > 0 else 0.0
-        calibrated_authority = int(
-            round(min(98.0, 0.55 * tr_100 + 0.45 * ml_score + wiki_boost))
+        rank = int(tr["rank"])
+        tr_dr = _tranco_rank_to_dr(rank)
+        wiki_boost = min(3.5, math.log1p(wiki_mentions) * 0.55) if wiki_mentions > 0 else 0.0
+        blended = (
+            0.55 * tr_dr
+            + 0.45 * ml_score
+            + wiki_boost
+            + (dns_maturity_pts * 0.5 if rank > 100_000 else 0.0)
         )
-        authority_source = "Tranco Top-1M + Calibrated Model"
+        # Ensure high-ranked sites (e.g. techradar.com) sit in realistic top tier while mid-tier stays 35-55
+        if rank > 1_000_000:
+            blended = min(55.0, max(30.0, blended * 0.85))
+        domain_rating = int(round(min(98.0, max(5.0, blended))))
+        domain_rating_source = f"Source: Tranco Rank #{rank:,} + Calibrated Model"
     elif wiki["available"] and wiki_mentions >= 5:
-        wiki_scale = min(68.0, 28.0 + math.log1p(wiki_mentions) * 6.5)
-        calibrated_authority = int(round(0.45 * wiki_scale + 0.55 * min(ml_score, 68.0)))
-        authority_source = "Wikipedia Citations + Calibrated Model"
+        wiki_scale = min(64.0, 26.0 + math.log1p(wiki_mentions) * 6.0)
+        domain_rating = int(round(0.45 * wiki_scale + 0.55 * min(ml_score, 62.0)))
+        domain_rating_source = "Source: Wikipedia Citations + Calibrated Model"
     else:
-        cap = 40.0 if is_rereg else 48.0
-        calibrated_authority = int(round(min(ml_score, cap)))
-        authority_source = "Calibrated Model (RDAP + Wayback + Common Crawl + Sitemap)"
+        # Unranked in Tranco: cleanly separate established niche blogs vs new/tiny sites (5-20)
+        evidence_dr = (
+            4.0
+            + min(11.0, feats["effective_age_years"] * 1.6)
+            + min(12.0, feats["sitemap_url_count_log"] * 1.8)
+            + min(5.0, feats["cc_captures"] * 0.10)
+            + min(5.0, feats["wb_180d_captures"] * 0.20)
+            + dns_maturity_pts
+            - (5.0 if is_rereg else 0.0)
+        )
+        is_new_or_tiny = (
+            feats["effective_age_years"] < 1.5
+            or (sm["sitemap_url_count"] < 25 and cc["captures"] == 0 and feats["wb_180d_captures"] < 5)
+        )
+        if is_new_or_tiny:
+            domain_rating = int(round(min(20.0, max(5.0, evidence_dr))))
+        else:
+            blended_unranked = 0.50 * min(ml_score, 44.0) + 0.50 * evidence_dr
+            domain_rating = int(round(min(40.0 if is_rereg else 44.0, max(12.0, blended_unranked))))
+        domain_rating_source = "Estimated via Calibrated Model (Unranked)"
 
-    # 3. Transparent Spam / Domain Quality Risk Score (0-100%)
+    # 3. Calibrated Zipf-Law Monthly Organic Traffic Estimator (no keys required)
+    if manual_organic_traffic is not None:
+        monthly_traffic = int(max(0, manual_organic_traffic))
+        traffic_low = int(round(monthly_traffic * 0.90))
+        traffic_high = int(round(monthly_traffic * 1.10))
+        monthly_traffic_source = "Source: Editor Verified Input"
+    elif tr["available"] and tr["rank"] is not None:
+        rank = int(tr["rank"])
+        monthly_traffic, traffic_low, traffic_high = _zipf_monthly_traffic(
+            rank, float(feats["sitemap_url_count_log"])
+        )
+        monthly_traffic_source = f"Source: Tranco Rank #{rank:,} + Sitemap Model"
+    else:
+        # Conservative niche range: 500 - 12,000 / mo for unranked domains
+        raw_niche = (
+            500
+            + int(min(6_500, feats["sitemap_url_count_log"] * 850.0))
+            + int(min(2_800, feats["wb_180d_captures"] * 56.0))
+            + int(min(1_800, feats["effective_age_years"] * 180.0))
+            + int(dns_maturity_pts * 150)
+        )
+        monthly_traffic = int(min(12_000, max(500, raw_niche)))
+        traffic_low = int(max(350, round(monthly_traffic * 0.70)))
+        traffic_high = int(min(15_000, round(monthly_traffic * 1.35)))
+        monthly_traffic_source = "Estimated via Sitemap + Wayback Model (Unranked)"
+
+    # 4. Transparent Spam / Domain Quality Risk Score (0-100%)
     spam_risk = 4
     if not feats["has_https"]:
         spam_risk += 24
@@ -167,8 +203,10 @@ def evaluate_website(
         spam_risk += 8
     if not feats["has_meta_desc"]:
         spam_risk += 7
-    if not feats["has_spf_dns"]:
-        spam_risk += 5
+    if not dns_mat.get("has_spf"):
+        spam_risk += 4
+    if not dns_mat.get("has_dmarc"):
+        spam_risk += 3
     if is_rereg:
         spam_risk += 14
     if feats["outbound_link_ratio"] > 1.8:
@@ -181,22 +219,26 @@ def evaluate_website(
         spam_risk += 12
     spam_risk_score = int(min(95, max(2, spam_risk)))
 
-    # 4. Authority Tier & Publisher Fit Verdict
-    if calibrated_authority >= 70 and spam_risk_score <= 25:
+    # 5. Authority Tier & Publisher Fit Verdict
+    if domain_rating >= 70 and spam_risk_score <= 25:
         authority_tier = "Tier 1 Authority"
         fit_verdict = "High-Authority Publisher Target"
-    elif calibrated_authority >= 45 and spam_risk_score <= 35:
+    elif domain_rating >= 45 and spam_risk_score <= 35:
         authority_tier = "Tier 2 Established"
         fit_verdict = "Viable Editorial Target"
-    elif calibrated_authority >= 25 and spam_risk_score <= 48:
+    elif domain_rating >= 25 and spam_risk_score <= 48:
         authority_tier = "Tier 3 Emerging"
-        fit_verdict = "Re-registered Site — Audit Manually" if is_rereg else "Small / Niche Publication"
+        fit_verdict = (
+            "Re-registered Site — Audit Manually"
+            if is_rereg
+            else "Growing Niche Publication"
+        )
     else:
-        authority_tier = "Tier 4 Low / New"
-        fit_verdict = "Low Authority or Elevated Risk"
+        authority_tier = "Tier 4 Small / New"
+        fit_verdict = "Low Authority or Emerging Domain"
 
-    # 5. Calibrated Target Publisher Editorial Requirements
-    if calibrated_authority >= 65:
+    # 6. Calibrated Target Publisher Editorial Requirements
+    if domain_rating >= 65:
         reqs = {
             "min_word_count": 1200,
             "max_promo_backlinks": 1,
@@ -207,7 +249,7 @@ def evaluate_website(
             "require_author_bio": True,
             "require_meta_description": True,
         }
-    elif calibrated_authority >= 40:
+    elif domain_rating >= 38:
         reqs = {
             "min_word_count": 850,
             "max_promo_backlinks": 2,
@@ -230,7 +272,7 @@ def evaluate_website(
             "require_meta_description": False,
         }
 
-    # 6. Structured Per-Metric Checks with Explicit Live Data-Source Badges
+    # 7. Structured Per-Metric Checks with Explicit Data-Source Badges
     cc_val = (
         f"{cc['captures']} captures · {cc['unique_urls']} URLs"
         if cc["available"]
@@ -257,29 +299,31 @@ def evaluate_website(
     tr_val = (
         f"Rank #{tr['rank']:,}"
         if tr["available"] and tr["rank"] is not None
-        else ("Unranked in Top 1M" if tr["available"] else "Rate-limited / N/A")
+        else "Unranked in Tranco Top list"
     )
-    wiki_val = (
-        f"{wiki_mentions:,} citations"
-        if wiki["available"]
-        else "Wikipedia API unavailable"
-    )
-    sec_val = (
-        f"HTTP {tel['http_status']} · {'HSTS' if feats['has_hsts'] else 'No HSTS'} · "
-        f"{'SPF' if feats['has_spf_dns'] else 'No SPF'} · {int(feats['ttfb_ms'])}ms"
-    )
+    dns_parts = [
+        lbl
+        for lbl, ok in (
+            ("MX", dns_mat.get("has_mx")),
+            ("SPF", dns_mat.get("has_spf")),
+            ("DMARC", dns_mat.get("has_dmarc")),
+            ("HSTS", feats["has_hsts"]),
+        )
+        if ok
+    ]
+    sec_val = f"HTTP {tel['http_status']} · {' · '.join(dns_parts) or 'Basic TLS'} · {int(feats['ttfb_ms'])}ms"
 
     checks = [
         {
-            "check": "Global Web Rank & Citations",
-            "value": f"{tr_val} · Wiki: {wiki_val}",
+            "check": "Global Popularity & Zipf Traffic",
+            "value": f"{tr_val} · ~{_format_compact(monthly_traffic)}/mo",
             "status": (
                 "pass"
-                if (tr["rank"] and tr["rank"] <= 100_000) or wiki_mentions >= 20
-                else "warning"
+                if (tr["rank"] and tr["rank"] <= 200_000)
+                else ("warning" if tr["rank"] else "warning")
             ),
-            "source": "Source: Tranco Top-1M & Wikipedia",
-            "detail": "Real Tranco Top-1M academic popularity + English Wikipedia editorial citations.",
+            "source": "Source: Tranco List & Zipf Model",
+            "detail": f"Estimated range {_format_compact(traffic_low)}–{_format_compact(traffic_high)} visits/mo · Wikipedia citations: {wiki_mentions:,}.",
         },
         {
             "check": "Common Crawl Index Presence",
@@ -293,7 +337,7 @@ def evaluate_website(
             "value": wb_val,
             "status": "pass" if wb["captures_180d"] >= 15 else "warning",
             "source": "Source: Wayback Machine CDX",
-            "detail": f"First archived {wb['first_seen'] or 'unknown'}; 180-day snapshots indicate crawl frequency.",
+            "detail": f"First archived {wb['first_seen'] or 'unknown'}; 180-day snapshots indicate crawl importance.",
         },
         {
             "check": "Official Registration Age",
@@ -305,9 +349,9 @@ def evaluate_website(
             ),
             "source": "Source: Registry RDAP",
             "detail": (
-                f"Notice: RDAP registration ({rdap['age_years']}y) is much newer than Wayback archive ({wb['age_years']}y), suggesting re-registration."
+                f"Notice: RDAP registration ({rdap['age_years']}y) is newer than Wayback archive ({wb['age_years']}y), suggesting re-registration."
                 if is_rereg
-                else "Direct Verisign / IANA RDAP registration timestamp."
+                else "Direct Verisign / IANA RDAP registration creation date."
             ),
         },
         {
@@ -320,20 +364,20 @@ def evaluate_website(
             ),
             "source": "Source: Sitemap XML",
             "detail": (
-                f"Counted {sm['sitemaps_parsed']}/{sm['sitemaps_total']} XML sitemaps directly (zero multipliers)."
+                f"Counted {sm['sitemaps_parsed']}/{sm['sitemaps_total']} XML sitemaps directly."
                 if sm["has_sitemap"]
                 else "No public XML sitemap discovered."
             ),
         },
         {
-            "check": "Security, DNS SPF & Links",
+            "check": "DNS Maturity, TLS & Links",
             "value": sec_val,
             "status": (
                 "pass"
                 if (feats["has_https"] and spam_risk_score <= 25)
                 else ("warning" if feats["has_https"] else "fail")
             ),
-            "source": "Source: Live HTML & DoH DNS",
+            "source": "Source: Cloudflare DoH & HTML Audit",
             "detail": f"{feats['internal_links']} internal / {feats['external_links']} external links · JSON-LD: {'Yes' if feats['has_schema_jsonld'] else 'No'}",
         },
     ]
@@ -345,20 +389,20 @@ def evaluate_website(
         {"label": "CCrawl", "value": round(min(100.0, feats["cc_captures"] * 2.0), 1)},
         {"label": "Sitemap", "value": round(min(100.0, feats["sitemap_url_count_log"] * 10.0), 1)},
         {
-            "label": "Tech",
+            "label": "DNS/TLS",
             "value": round(
                 (
                     feats["has_https"]
                     + feats["has_hsts"]
-                    + feats["has_schema_jsonld"]
-                    + feats["has_canonical"]
-                    + feats["has_spf_dns"]
+                    + (1 if dns_mat.get("has_mx") else 0)
+                    + (1 if dns_mat.get("has_spf") else 0)
+                    + (1 if dns_mat.get("has_dmarc") else 0)
                 )
                 * 20.0,
                 1,
             ),
         },
-        {"label": "Score", "value": float(calibrated_authority)},
+        {"label": "DR", "value": float(domain_rating)},
     ]
 
     return {
@@ -368,12 +412,13 @@ def evaluate_website(
         "detected_niche": detected_niche,
         "http_status": tel["http_status"],
         "html_reachable": tel["html_reachable"],
-        "calibrated_authority_score": calibrated_authority,
-        "authority_tier": authority_tier,
-        "authority_source": authority_source,
         "domain_rating": domain_rating,
+        "calibrated_authority_score": domain_rating,
+        "authority_tier": authority_tier,
         "domain_rating_source": domain_rating_source,
         "monthly_traffic": monthly_traffic,
+        "traffic_low": traffic_low,
+        "traffic_high": traffic_high,
         "monthly_traffic_source": monthly_traffic_source,
         "spam_risk_score": spam_risk_score,
         "indexed_pages_sitemap": int(sm["sitemap_url_count"]),
@@ -390,9 +435,10 @@ def evaluate_website(
         "rdap": rdap,
         "tranco": tr,
         "wikipedia": wiki,
-        "dns": dns_spf,
-        "open_pagerank": opr,
-        "traffic": trf,
+        "dns": dns_mat,
+        "manual_ahrefs_dr": manual_ahrefs_dr,
+        "manual_semrush_as": manual_semrush_as,
+        "manual_organic_traffic": manual_organic_traffic,
         "publisher_requirements": reqs,
         "website_checks": checks,
         "telemetry_series": telemetry_series,

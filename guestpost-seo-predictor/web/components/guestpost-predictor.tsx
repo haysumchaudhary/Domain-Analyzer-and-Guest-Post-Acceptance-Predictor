@@ -482,9 +482,13 @@ export default function GuestPostPredictor() {
                             {site.domain}
                           </div>
                           <div className="text-[11px] text-zinc-500">
-                            Auth {site.calibrated_authority_score}/100 ·{" "}
-                            {site.spam_risk_score}% risk ·{" "}
-                            {site.indexed_pages_sitemap} sitemap URLs
+                            DR {site.domain_rating}/100 · ~
+                            {site.monthly_traffic >= 1_000_000
+                              ? `${(site.monthly_traffic / 1_000_000).toFixed(1)}M`
+                              : site.monthly_traffic >= 1_000
+                              ? `${(site.monthly_traffic / 1_000).toFixed(1)}K`
+                              : site.monthly_traffic}
+                            /mo · {site.indexed_pages_sitemap} URLs
                           </div>
                         </div>
                       </div>

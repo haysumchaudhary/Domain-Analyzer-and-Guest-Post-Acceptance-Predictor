@@ -273,14 +273,20 @@ def evaluate_website_endpoint(
 ) -> WebsiteEvalResponse:
     _ensure_loaded()
     try:
-        report = evaluate_website(req.url, domain_model=domain_model)
+        report = evaluate_website(
+            req.url,
+            domain_model=domain_model,
+            manual_ahrefs_dr=req.manual_ahrefs_dr,
+            manual_semrush_as=req.manual_semrush_as,
+            manual_organic_traffic=req.manual_organic_traffic,
+        )
         feats = report.pop("_features", {})
         try:
             _init_db_safe()
             dom_row = models.DomainEvaluation(
                 domain=report["domain"],
                 detected_niche=report["detected_niche"],
-                calibrated_authority_score=report["calibrated_authority_score"],
+                calibrated_authority_score=report["domain_rating"],
                 spam_risk_score=report["spam_risk_score"],
                 cc_captures=int(feats.get("cc_captures", 0)),
                 wb_180d_captures=int(feats.get("wb_180d_captures", 0)),
@@ -289,7 +295,7 @@ def evaluate_website_endpoint(
                 outbound_link_ratio=float(feats.get("outbound_link_ratio", 0.0)),
                 ttfb_ms=float(feats.get("ttfb_ms", 0.0)),
                 tranco_rank=report["tranco"].get("rank"),
-                open_pagerank=report["open_pagerank"].get("page_rank"),
+                open_pagerank=None,
             )
             db.add(dom_row)
             db.commit()

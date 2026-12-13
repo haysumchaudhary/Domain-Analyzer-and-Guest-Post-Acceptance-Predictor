@@ -532,208 +532,85 @@ def fetch_wikipedia_mentions(root_domain: str) -> dict[str, Any]:
         return {"available": False, "mentions": 0}
 
 
-def fetch_dns_spf_signal(root_domain: str) -> dict[str, Any]:
-    """Check Cloudflare DNS-over-HTTPS for real domain TXT/SPF authentication records."""
-    try:
-        url = f"https://cloudflare-dns.com/dns-query?name={quote(root_domain)}&type=TXT"
-        _, _, raw, _ = _http_get(
-            url,
-            timeout=2.0,
-            max_bytes=20_000,
-            headers={**API_HEADERS, "Accept": "application/dns-json"},
-        )
-        data = json.loads(raw)
-        answers = data.get("Answer", [])
-        has_spf = any("v=spf1" in str(a.get("data", "")).lower() for a in answers)
-        return {"available": True, "has_spf": has_spf}
-    except Exception:
-        return {"available": False, "has_spf": False}
-
-
-def fetch_open_pagerank(root_domain: str) -> dict[str, Any]:
-    """Query $0 Open PageRank API (openpagerank.keywordseverywhere.com) when configured."""
-    api_key = os.getenv("OPENPAGERANK_API_KEY", "").strip()
-    if not api_key:
-        return {
-            "available": False,
-            "configured": False,
-            "page_rank": None,
-            "domain_rating": None,
-            "global_rank": None,
-            "note": "Set free OPENPAGERANK_API_KEY ($0 at openpagerank.keywordseverywhere.com)",
-        }
-    try:
-        _, _, raw, _ = _http_get(
-            f"https://openpagerank.keywordseverywhere.com/api/v1.0/getPageRank?domains%5B0%5D={quote(root_domain)}",
-            timeout=2.8,
-            max_bytes=20_000,
-            headers={**BROWSER_HEADERS, "Accept": "application/json", "API-OPR": api_key},
-        )
-        data = json.loads(raw)
-        rows = data.get("response", [])
-        if rows and isinstance(rows[0], dict):
-            row = rows[0]
-            inner_code = int(row.get("status_code") or 200)
-            if inner_code == 200 and row.get("page_rank_decimal") is not None:
-                pr = float(row["page_rank_decimal"])
-                dr = int(round(min(100.0, max(0.0, pr * 10.0))))
-                rk = row.get("rank")
-                return {
-                    "available": True,
-                    "configured": True,
-                    "page_rank": round(pr, 2),
-                    "domain_rating": dr,
-                    "global_rank": int(rk) if rk and str(rk).isdigit() else None,
-                    "note": "Live OpenPageRank Web-Graph Rating",
-                }
-            if inner_code == 404:
-                return {
-                    "available": False,
-                    "configured": True,
-                    "page_rank": None,
-                    "domain_rating": None,
-                    "global_rank": None,
-                    "note": "Domain not found in OpenPageRank graph",
-                }
-    except HTTPError as he:
-        if he.code in {401, 403}:
-            return {
-                "available": False,
-                "configured": True,
-                "page_rank": None,
-                "domain_rating": None,
-                "global_rank": None,
-                "note": "Invalid/legacy OPR key — mint free key at openpagerank.keywordseverywhere.com",
-            }
-    except Exception:
-        pass
-    return {
+def fetch_dns_maturity_signal(root_domain: str) -> dict[str, Any]:
+    """Query Cloudflare DNS-over-HTTPS concurrently for A, NS, MX, TXT/SPF & DMARC."""
+    results: dict[str, Any] = {
         "available": False,
-        "configured": True,
-        "page_rank": None,
-        "domain_rating": None,
-        "global_rank": None,
-        "note": "OpenPageRank API unreachable",
+        "has_a": False,
+        "has_ns": False,
+        "has_mx": False,
+        "has_spf": False,
+        "has_dmarc": False,
     }
 
-
-def fetch_sameapi_traffic(root_domain: str) -> dict[str, Any]:
-    """Query SameAPI ($0 free tier, no credit card) for website monthly traffic when configured."""
-    api_key = os.getenv("SAMEAPI_API_KEY", "").strip()
-    if not api_key:
-        return {
-            "available": False,
-            "configured": False,
-            "monthly_visits": None,
-            "organic_share_pct": None,
-            "global_rank": None,
-            "country": None,
-            "note": "Set free SAMEAPI_API_KEY ($0 at sameapi.io, no credit card)",
-        }
-    try:
-        _, _, raw, _ = _http_get(
-            f"https://sameapi.io/api/v1/lookup/{quote(root_domain)}",
-            timeout=3.0,
-            max_bytes=50_000,
-            headers={**BROWSER_HEADERS, "Accept": "application/json", "X-API-Key": api_key},
-        )
-        data = json.loads(raw)
-        payload = data.get("data") if isinstance(data.get("data"), dict) else data
-        visits_obj = payload.get("visits") if isinstance(payload.get("visits"), dict) else {}
-        monthly = (
-            visits_obj.get("estimated_monthly_visits")
-            or payload.get("monthly_visits")
-            or payload.get("estimated_monthly_visits")
-        )
-        if monthly is None and isinstance(visits_obj.get("monthly_breakdown"), list) and visits_obj["monthly_breakdown"]:
-            monthly = visits_obj["monthly_breakdown"][0].get("visits")
-
-        sources = payload.get("traffic_sources") if isinstance(payload.get("traffic_sources"), dict) else {}
-        search_raw = sources.get("search")
-        organic_share_pct: float | None = None
-        if isinstance(search_raw, (int, float)):
-            organic_share_pct = round(
-                float(search_raw) * 100.0 if float(search_raw) <= 1.0 else float(search_raw), 1
+    def _doh(name: str, qtype: str) -> list[dict[str, Any]]:
+        try:
+            url = f"https://cloudflare-dns.com/dns-query?name={quote(name)}&type={qtype}"
+            _, _, raw, _ = _http_get(
+                url,
+                timeout=2.0,
+                max_bytes=20_000,
+                headers={**API_HEADERS, "Accept": "application/dns-json"},
             )
+            data = json.loads(raw)
+            ans = data.get("Answer", [])
+            return ans if isinstance(ans, list) else []
+        except Exception:
+            return []
 
-        gr = payload.get("global_rank")
-        if gr is None and isinstance(payload.get("rank"), dict):
-            gr = payload["rank"].get("global")
+    with ThreadPoolExecutor(max_workers=5) as dpool:
+        fa = dpool.submit(_doh, root_domain, "A")
+        fns = dpool.submit(_doh, root_domain, "NS")
+        fmx = dpool.submit(_doh, root_domain, "MX")
+        ftxt = dpool.submit(_doh, root_domain, "TXT")
+        fdm = dpool.submit(_doh, f"_dmarc.{root_domain}", "TXT")
 
-        if monthly is not None:
-            return {
-                "available": True,
-                "configured": True,
-                "monthly_visits": max(0, int(round(float(monthly)))),
-                "organic_share_pct": organic_share_pct,
-                "global_rank": int(gr) if isinstance(gr, (int, float)) or (isinstance(gr, str) and gr.isdigit()) else None,
-                "country": payload.get("country"),
-                "note": "Live SameAPI Traffic Estimate",
-            }
-        return {
-            "available": False,
-            "configured": True,
-            "monthly_visits": None,
-            "organic_share_pct": None,
-            "global_rank": None,
-            "country": None,
-            "note": "Domain unindexed in SameAPI dataset",
-        }
-    except HTTPError as he:
-        note = (
-            "Invalid SameAPI key — check SAMEAPI_API_KEY"
-            if he.code in {401, 403}
-            else ("SameAPI quota reached" if he.code in {402, 429} else f"SameAPI HTTP {he.code}")
+        a_ans, ns_ans, mx_ans, txt_ans, dm_ans = (
+            fa.result(),
+            fns.result(),
+            fmx.result(),
+            ftxt.result(),
+            fdm.result(),
         )
-        return {
-            "available": False,
-            "configured": True,
-            "monthly_visits": None,
-            "organic_share_pct": None,
-            "global_rank": None,
-            "country": None,
-            "note": note,
-        }
-    except Exception:
-        return {
-            "available": False,
-            "configured": True,
-            "monthly_visits": None,
-            "organic_share_pct": None,
-            "global_rank": None,
-            "country": None,
-            "note": "SameAPI unavailable",
-        }
+
+    if a_ans or ns_ans or mx_ans or txt_ans or dm_ans:
+        results["available"] = True
+        results["has_a"] = len(a_ans) > 0
+        results["has_ns"] = len(ns_ans) > 0
+        results["has_mx"] = len(mx_ans) > 0
+        results["has_spf"] = any(
+            "v=spf1" in str(a.get("data", "")).lower() for a in txt_ans
+        )
+        results["has_dmarc"] = any(
+            "v=dmarc1" in str(a.get("data", "")).lower() for a in dm_ans
+        )
+
+    return results
 
 
-def collect_domain_telemetry(
-    raw_url: str, include_tranco: bool = True
+def _fetch_site_html(
+    full_url: str, host: str, root_domain: str, scheme: str, path: str
 ) -> dict[str, Any]:
-    """Collect real open-web telemetry for a domain in parallel under a strict deadline."""
-    full_url, host, root_domain = normalize_website_url(raw_url)
-    parsed = urlparse(full_url)
-    base_origin = f"{parsed.scheme}://{host}"
-    is_https = parsed.scheme == "https"
-
     http_status = 0
     resp_headers: dict[str, str] = {}
     html = ""
     ttfb_ms = 0.0
     html_reachable = False
+    base_origin = f"{scheme}://{host}"
 
     candidates = [full_url]
     alt_host = root_domain if host.startswith("www.") else f"www.{root_domain}"
-    candidates.append(f"{parsed.scheme}://{alt_host}{parsed.path or ''}")
+    candidates.append(f"{scheme}://{alt_host}{path}")
 
     last_err: Exception | None = None
     for cand_url in candidates:
         try:
             http_status, resp_headers, html, ttfb_ms = _http_get(
-                cand_url, timeout=2.8, max_bytes=300_000, headers=BROWSER_HEADERS
+                cand_url, timeout=3.2, max_bytes=300_000, headers=BROWSER_HEADERS
             )
             full_url = cand_url
             host = urlparse(cand_url).netloc.lower().split(":")[0]
-            base_origin = f"{parsed.scheme}://{host}"
+            base_origin = f"{scheme}://{host}"
             html_reachable = http_status < 400
             break
         except HTTPError as he:
@@ -746,20 +623,27 @@ def collect_domain_telemetry(
         except Exception as exc:
             last_err = exc
 
-    if http_status == 0 and last_err is not None:
-        raise ValueError(f"Could not reach '{host}': {last_err}") from last_err
+    return {
+        "url": full_url,
+        "host": host,
+        "base_origin": base_origin,
+        "http_status": http_status,
+        "resp_headers": resp_headers,
+        "html": html,
+        "ttfb_ms": ttfb_ms,
+        "html_reachable": html_reachable,
+        "last_err": last_err,
+    }
 
-    has_hsts = "strict-transport-security" in resp_headers
-    parser = _SiteHTMLParser(base_host=root_domain)
-    if html:
-        parser.feed(html)
 
-    site_title = (
-        re.sub(r"\s+", " ", "".join(parser.title_parts)).strip()[:160]
-        or host
-    )
-    body_text = " ".join(parser.text_chunks)
-    page_words = len(re.findall(r"[a-zA-Z0-9']+", body_text))
+def collect_domain_telemetry(
+    raw_url: str, include_tranco: bool = True
+) -> dict[str, Any]:
+    """Collect all open-web telemetry simultaneously at t=0 under a strict 4.8s deadline."""
+    full_url, host, root_domain = normalize_website_url(raw_url)
+    parsed = urlparse(full_url)
+    base_origin = f"{parsed.scheme}://{host}"
+    is_https = parsed.scheme == "https"
 
     cc_default = {
         "available": False,
@@ -783,39 +667,30 @@ def collect_domain_telemetry(
     }
     tr_default = {"available": False, "rank": None, "date": None}
     wk_default = {"available": False, "mentions": 0}
-    dns_default = {"available": False, "has_spf": False}
-    opr_default = {
+    dns_default = {
         "available": False,
-        "configured": bool(os.getenv("OPENPAGERANK_API_KEY", "").strip()),
-        "page_rank": None,
-        "domain_rating": None,
-        "global_rank": None,
-        "note": "OpenPageRank timed out",
-    }
-    trf_default = {
-        "available": False,
-        "configured": bool(os.getenv("SAMEAPI_API_KEY", "").strip()),
-        "monthly_visits": None,
-        "organic_share_pct": None,
-        "global_rank": None,
-        "country": None,
-        "note": "SameAPI timed out",
+        "has_a": False,
+        "has_ns": False,
+        "has_mx": False,
+        "has_spf": False,
+        "has_dmarc": False,
     }
 
-    pool = ThreadPoolExecutor(max_workers=9)
+    pool = ThreadPoolExecutor(max_workers=8)
     try:
+        f_html = pool.submit(
+            _fetch_site_html, full_url, host, root_domain, parsed.scheme, parsed.path or ""
+        )
         f_cc = pool.submit(fetch_common_crawl_signal, root_domain)
         f_wb = pool.submit(fetch_wayback_signal, root_domain)
         f_rdap = pool.submit(fetch_rdap_signal, root_domain)
         f_sm = pool.submit(fetch_sitemap_signal, base_origin)
         f_wk = pool.submit(fetch_wikipedia_mentions, root_domain)
-        f_dns = pool.submit(fetch_dns_spf_signal, root_domain)
-        f_opr = pool.submit(fetch_open_pagerank, root_domain)
-        f_trf = pool.submit(fetch_sameapi_traffic, root_domain)
+        f_dns = pool.submit(fetch_dns_maturity_signal, root_domain)
         f_tr = pool.submit(fetch_tranco_signal, root_domain) if include_tranco else None
 
-        futs = [f_cc, f_wb, f_rdap, f_sm, f_wk, f_dns, f_opr, f_trf] + ([f_tr] if f_tr else [])
-        wait(futs, timeout=3.8)
+        futs = [f_html, f_cc, f_wb, f_rdap, f_sm, f_wk, f_dns] + ([f_tr] if f_tr else [])
+        wait(futs, timeout=4.8)
 
         def _safe_res(fut: Any, default: dict[str, Any]) -> dict[str, Any]:
             if fut is None or not fut.done():
@@ -825,14 +700,48 @@ def collect_domain_telemetry(
             except Exception:
                 return default
 
+        site = _safe_res(
+            f_html,
+            {
+                "url": full_url,
+                "host": host,
+                "base_origin": base_origin,
+                "http_status": 0,
+                "resp_headers": {},
+                "html": "",
+                "ttfb_ms": 0.0,
+                "html_reachable": False,
+                "last_err": TimeoutError("Homepage request timed out"),
+            },
+        )
+        if site["http_status"] == 0 and site["last_err"] is not None:
+            raise ValueError(f"Could not reach '{host}': {site['last_err']}") from site["last_err"]
+
+        full_url = site["url"]
+        host = site["host"]
+        http_status = site["http_status"]
+        resp_headers = site["resp_headers"]
+        html = site["html"]
+        ttfb_ms = site["ttfb_ms"]
+        html_reachable = site["html_reachable"]
+
+        has_hsts = "strict-transport-security" in resp_headers
+        parser = _SiteHTMLParser(base_host=root_domain)
+        if html:
+            parser.feed(html)
+        site_title = (
+            re.sub(r"\s+", " ", "".join(parser.title_parts)).strip()[:160]
+            or host
+        )
+        body_text = " ".join(parser.text_chunks)
+        page_words = len(re.findall(r"[a-zA-Z0-9']+", body_text))
+
         cc = _safe_res(f_cc, cc_default)
         wb = _safe_res(f_wb, wb_default)
         rdap = _safe_res(f_rdap, rdap_default)
         sm = _safe_res(f_sm, sm_default)
         wiki = _safe_res(f_wk, wk_default)
-        dns_spf = _safe_res(f_dns, dns_default)
-        opr = _safe_res(f_opr, opr_default)
-        traffic = _safe_res(f_trf, trf_default)
+        dns_mat = _safe_res(f_dns, dns_default)
         tranco = _safe_res(f_tr, tr_default)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
@@ -872,7 +781,7 @@ def collect_domain_telemetry(
         "outbound_link_ratio": out_in_ratio,
         "ttfb_ms": round(float(ttfb_ms), 1),
         "wiki_mentions_log": round(float(math.log1p(wiki_mentions)), 4),
-        "has_spf_dns": 1 if dns_spf["has_spf"] else 0,
+        "has_spf_dns": 1 if dns_mat["has_spf"] else 0,
     }
 
     return {
@@ -891,9 +800,7 @@ def collect_domain_telemetry(
         "sitemap": sm,
         "tranco": tranco,
         "wikipedia": wiki,
-        "dns": dns_spf,
-        "open_pagerank": opr,
-        "traffic": traffic,
+        "dns": dns_mat,
         "is_reregistered": bool(is_reregistered),
         "features": features,
     }

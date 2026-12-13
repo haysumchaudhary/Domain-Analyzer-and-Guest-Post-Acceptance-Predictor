@@ -13,7 +13,7 @@ Browser (Next.js App Router, Tailwind CSS, TypeScript)
                                                 └──> PostgreSQL (DATABASE_URL) or /tmp/guestpost.db
 ```
 
-- **`web/`** — Next.js 14 TypeScript + Tailwind CSS monochrome UI featuring live Open-Telemetry Website Evaluation (**Domain Rating** via `$0` OpenPageRank / Keywords Everywhere key, **Monthly Traffic** via `$0` SameAPI free tier, Common Crawl CDX, Wayback CDX 180d, Verisign/IANA RDAP with re-registration check, exact XML Sitemaps, Tranco Top-1M, DoH DNS SPF, per-metric `Source:` badges, 0–100 telemetry spline chart), Article Evaluation synced to publisher requirements (all 5 AI states), Session History, Feedback Loop, and Dual PSI Drift monitoring.
+- **`web/`** — Next.js 14 TypeScript + Tailwind CSS monochrome UI featuring 100% zero-key automatic Website Evaluation (**Domain Rating (0–100)** + **Zipf-calibrated Monthly Traffic** with confidence range from Tranco List API, Cloudflare DoH DNS `A`/`NS`/`MX`/`SPF`/`DMARC`, Common Crawl CDX, Wayback CDX 180d, Verisign/IANA RDAP with re-registration check, Wikipedia citations, exact XML Sitemaps, and a collapsed optional Ahrefs/Semrush export override), Article Evaluation synced to publisher requirements (all 5 AI states), Session History, Feedback Loop, and Dual PSI Drift monitoring.
 - **`web/api/`** — Single-entrypoint Vercel FastAPI Serverless function (`index.py`), zero-dependency backend modules under `_lib/` (`main.py`, `pure_inference.py`, `open_telemetry.py`, `website_analyzer.py`, `schemas.py`, `models.py`, `database.py`, `diagnostics.py`, `feature_extractor.py`, `scrape_corpus.py`), compact pure-JSON models (`web/api/_lib/model_files/*.json`), `_alembic/` migrations, `_scripts/`, and pytest suite (`web/api/_tests/test_api.py`).
 - **`ml/`** — Offline dataset builders & trainers (`build_dataset.py`, `train_pipeline.py`, `train_domain_authority.py`) + pure-JSON exporter (`export_pure_models.py`).
 - **`docs/`** — [Model Card](docs/MODEL_CARD.md), [Technical Report](docs/TECHNICAL_REPORT.md), [Responsible AI Register](docs/RESPONSIBLE_AI_REGISTER.md), [UI/UX Design](docs/UI_UX_DESIGN.md), [Deployment Runbook](docs/DEPLOYMENT.md), and diagnostic plots.
@@ -58,6 +58,4 @@ npm run dev
 | :--- | :--- | :--- | :--- |
 | `NEXT_PUBLIC_API_URL` | `web/.env.local` / Vercel | Defaults to `/api` on Vercel; set to `http://127.0.0.1:8000` locally | `/api` |
 | `DATABASE_URL` | Vercel Env / `.env` | PostgreSQL connection string; falls back to `/tmp/guestpost.db` | `postgresql+psycopg2://...` |
-| `OPENPAGERANK_API_KEY` | Vercel Env / `.env` | `$0` OpenPageRank key (`openpagerank.keywordseverywhere.com`, 30K/mo) for **Domain Rating** | `your-free-opr-key` |
-| `SAMEAPI_API_KEY` | Vercel Env / `.env` | `$0` SameAPI key (`sameapi.io`, 200 free lookups, no credit card) for **Monthly Traffic** | `your-free-sameapi-key` |
 | `ALLOWED_ORIGINS` | Vercel Env / `.env` | Comma-separated CORS allowed origins | `https://your-app.vercel.app` |

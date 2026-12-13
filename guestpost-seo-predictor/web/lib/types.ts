@@ -68,6 +68,9 @@ export interface PredictResponse {
 
 export interface WebsiteEvalRequest {
   url: string;
+  manual_ahrefs_dr?: number | null;
+  manual_semrush_as?: number | null;
+  manual_organic_traffic?: number | null;
 }
 
 export interface WebsiteCheckItem {
@@ -119,26 +122,11 @@ export interface WikipediaTelemetry {
 
 export interface DnsTelemetry {
   available: boolean;
+  has_a: boolean;
+  has_ns: boolean;
+  has_mx: boolean;
   has_spf: boolean;
-}
-
-export interface OpenPageRankTelemetry {
-  available: boolean;
-  configured: boolean;
-  page_rank: number | null;
-  domain_rating: number | null;
-  global_rank: number | null;
-  note?: string;
-}
-
-export interface TrafficTelemetry {
-  available: boolean;
-  configured: boolean;
-  monthly_visits: number | null;
-  organic_share_pct: number | null;
-  global_rank: number | null;
-  country?: string | null;
-  note?: string;
+  has_dmarc: boolean;
 }
 
 export interface WebsiteEvalResponse {
@@ -148,12 +136,13 @@ export interface WebsiteEvalResponse {
   detected_niche: string;
   http_status: number;
   html_reachable: boolean;
+  domain_rating: number;
   calibrated_authority_score: number;
   authority_tier: string;
-  authority_source: string;
-  domain_rating: number | null;
   domain_rating_source: string;
-  monthly_traffic: number | null;
+  monthly_traffic: number;
+  traffic_low: number;
+  traffic_high: number;
   monthly_traffic_source: string;
   spam_risk_score: number;
   indexed_pages_sitemap: number;
@@ -171,8 +160,9 @@ export interface WebsiteEvalResponse {
   tranco: TrancoTelemetry;
   wikipedia: WikipediaTelemetry;
   dns: DnsTelemetry;
-  open_pagerank: OpenPageRankTelemetry;
-  traffic: TrafficTelemetry;
+  manual_ahrefs_dr: number | null;
+  manual_semrush_as: number | null;
+  manual_organic_traffic: number | null;
   publisher_requirements: TargetWebsiteRequirements;
   website_checks: WebsiteCheckItem[];
   telemetry_series: TelemetryPoint[];

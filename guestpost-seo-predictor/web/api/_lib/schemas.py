@@ -94,6 +94,9 @@ class ScrapePreviewResponse(BaseModel):
 
 class WebsiteEvalRequest(BaseModel):
     url: str = Field(..., min_length=3, max_length=300)
+    manual_ahrefs_dr: int | None = Field(default=None, ge=0, le=100)
+    manual_semrush_as: int | None = Field(default=None, ge=0, le=100)
+    manual_organic_traffic: int | None = Field(default=None, ge=0, le=1_000_000_000)
 
 
 class WebsiteCheckItem(BaseModel):
@@ -145,26 +148,11 @@ class WikipediaTelemetry(BaseModel):
 
 class DnsTelemetry(BaseModel):
     available: bool
-    has_spf: bool
-
-
-class OpenPageRankTelemetry(BaseModel):
-    available: bool
-    configured: bool
-    page_rank: float | None
-    domain_rating: int | None
-    global_rank: int | None
-    note: str = ""
-
-
-class TrafficTelemetry(BaseModel):
-    available: bool
-    configured: bool
-    monthly_visits: int | None
-    organic_share_pct: float | None
-    global_rank: int | None
-    country: str | None = None
-    note: str = ""
+    has_a: bool = False
+    has_ns: bool = False
+    has_mx: bool = False
+    has_spf: bool = False
+    has_dmarc: bool = False
 
 
 class WebsiteEvalResponse(BaseModel):
@@ -174,12 +162,13 @@ class WebsiteEvalResponse(BaseModel):
     detected_niche: str
     http_status: int
     html_reachable: bool
+    domain_rating: int
     calibrated_authority_score: int
     authority_tier: str
-    authority_source: str
-    domain_rating: int | None
     domain_rating_source: str
-    monthly_traffic: int | None
+    monthly_traffic: int
+    traffic_low: int
+    traffic_high: int
     monthly_traffic_source: str
     spam_risk_score: int
     indexed_pages_sitemap: int
@@ -197,8 +186,9 @@ class WebsiteEvalResponse(BaseModel):
     tranco: TrancoTelemetry
     wikipedia: WikipediaTelemetry
     dns: DnsTelemetry
-    open_pagerank: OpenPageRankTelemetry
-    traffic: TrafficTelemetry
+    manual_ahrefs_dr: int | None = None
+    manual_semrush_as: int | None = None
+    manual_organic_traffic: int | None = None
     publisher_requirements: TargetWebsiteRequirements
     website_checks: list[WebsiteCheckItem]
     telemetry_series: list[TelemetryPoint]
