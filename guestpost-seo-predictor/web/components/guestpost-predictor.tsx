@@ -482,13 +482,13 @@ export default function GuestPostPredictor() {
                             {site.domain}
                           </div>
                           <div className="text-[11px] text-zinc-500">
-                            DR {site.domain_rating}/100 · ~
+                            DA {site.domain_authority} · DR {site.domain_rating} · ~
                             {site.monthly_traffic >= 1_000_000
                               ? `${(site.monthly_traffic / 1_000_000).toFixed(1)}M`
                               : site.monthly_traffic >= 1_000
                               ? `${(site.monthly_traffic / 1_000).toFixed(1)}K`
                               : site.monthly_traffic}
-                            /mo · {site.indexed_pages_sitemap} URLs
+                            /mo
                           </div>
                         </div>
                       </div>

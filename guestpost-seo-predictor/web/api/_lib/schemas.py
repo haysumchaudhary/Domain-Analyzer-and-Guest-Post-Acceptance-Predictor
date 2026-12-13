@@ -162,10 +162,12 @@ class WebsiteEvalResponse(BaseModel):
     detected_niche: str
     http_status: int
     html_reachable: bool
+    domain_authority: int
+    domain_authority_source: str
     domain_rating: int
+    domain_rating_source: str
     calibrated_authority_score: int
     authority_tier: str
-    domain_rating_source: str
     monthly_traffic: int
     traffic_low: int
     traffic_high: int

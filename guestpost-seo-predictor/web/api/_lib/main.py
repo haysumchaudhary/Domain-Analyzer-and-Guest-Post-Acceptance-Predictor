@@ -286,7 +286,7 @@ def evaluate_website_endpoint(
             dom_row = models.DomainEvaluation(
                 domain=report["domain"],
                 detected_niche=report["detected_niche"],
-                calibrated_authority_score=report["domain_rating"],
+                calibrated_authority_score=report["domain_authority"],
                 spam_risk_score=report["spam_risk_score"],
                 cc_captures=int(feats.get("cc_captures", 0)),
                 wb_180d_captures=int(feats.get("wb_180d_captures", 0)),

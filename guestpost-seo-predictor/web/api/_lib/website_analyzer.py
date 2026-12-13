@@ -219,14 +219,50 @@ def evaluate_website(
         spam_risk += 12
     spam_risk_score = int(min(95, max(2, spam_risk)))
 
+    # 4b. Calibrated Domain Authority (DA 0-100: ML pipeline + longevity + DNS/technical trust)
+    if manual_semrush_as is not None:
+        domain_authority = int(manual_semrush_as)
+        domain_authority_source = "Source: Editor Verified Input (Semrush AS)"
+    elif manual_ahrefs_dr is not None:
+        domain_authority = int(manual_ahrefs_dr)
+        domain_authority_source = "Source: Editor Verified Input (Override)"
+    else:
+        tech_trust = (
+            (1.5 if feats["has_https"] else -4.0)
+            + (2.0 if feats["has_hsts"] else 0.0)
+            + (2.0 if feats["has_schema_jsonld"] else 0.0)
+            + dns_maturity_pts
+            - (5.0 if is_rereg else 0.0)
+            - (4.0 if spam_risk_score >= 35 else 0.0)
+        )
+        if tr["available"] and tr["rank"] is not None:
+            raw_da = 0.60 * ml_score + 0.40 * _tranco_rank_to_dr(int(tr["rank"])) + tech_trust * 0.65
+            if int(tr["rank"]) > 1_000_000:
+                raw_da = min(58.0, max(32.0, raw_da * 0.90))
+            domain_authority = int(round(min(98.0, max(6.0, raw_da))))
+            domain_authority_source = "Source: ML Authority Model + Tranco + RDAP/DNS"
+        elif is_new_or_tiny if "is_new_or_tiny" in locals() else (
+            feats["effective_age_years"] < 1.5
+            or (sm["sitemap_url_count"] < 25 and cc["captures"] == 0 and feats["wb_180d_captures"] < 5)
+        ):
+            raw_da = 4.0 + min(10.0, feats["effective_age_years"] * 1.4) + min(8.0, feats["sitemap_url_count_log"] * 1.3) + tech_trust * 0.5
+            domain_authority = int(round(min(20.0, max(5.0, raw_da))))
+            domain_authority_source = "Estimated via Calibrated ML + Maturity Model"
+        else:
+            raw_da = 0.55 * min(ml_score, 46.0) + 0.45 * (domain_rating + tech_trust * 0.5)
+            domain_authority = int(round(min(46.0, max(12.0, raw_da))))
+            domain_authority_source = "Estimated via Calibrated ML + Maturity Model"
+
+    composite_auth = int(round((domain_authority + domain_rating) / 2.0))
+
     # 5. Authority Tier & Publisher Fit Verdict
-    if domain_rating >= 70 and spam_risk_score <= 25:
+    if composite_auth >= 70 and spam_risk_score <= 25:
         authority_tier = "Tier 1 Authority"
         fit_verdict = "High-Authority Publisher Target"
-    elif domain_rating >= 45 and spam_risk_score <= 35:
+    elif composite_auth >= 45 and spam_risk_score <= 35:
         authority_tier = "Tier 2 Established"
         fit_verdict = "Viable Editorial Target"
-    elif domain_rating >= 25 and spam_risk_score <= 48:
+    elif composite_auth >= 25 and spam_risk_score <= 48:
         authority_tier = "Tier 3 Emerging"
         fit_verdict = (
             "Re-registered Site — Audit Manually"
@@ -238,7 +274,7 @@ def evaluate_website(
         fit_verdict = "Low Authority or Emerging Domain"
 
     # 6. Calibrated Target Publisher Editorial Requirements
-    if domain_rating >= 65:
+    if composite_auth >= 65:
         reqs = {
             "min_word_count": 1200,
             "max_promo_backlinks": 1,
@@ -249,7 +285,7 @@ def evaluate_website(
             "require_author_bio": True,
             "require_meta_description": True,
         }
-    elif domain_rating >= 38:
+    elif composite_auth >= 38:
         reqs = {
             "min_word_count": 850,
             "max_promo_backlinks": 2,
@@ -403,6 +439,7 @@ def evaluate_website(
             ),
         },
         {"label": "DR", "value": float(domain_rating)},
+        {"label": "DA", "value": float(domain_authority)},
     ]
 
     return {
@@ -412,10 +449,12 @@ def evaluate_website(
         "detected_niche": detected_niche,
         "http_status": tel["http_status"],
         "html_reachable": tel["html_reachable"],
+        "domain_authority": domain_authority,
+        "domain_authority_source": domain_authority_source,
         "domain_rating": domain_rating,
-        "calibrated_authority_score": domain_rating,
-        "authority_tier": authority_tier,
         "domain_rating_source": domain_rating_source,
+        "calibrated_authority_score": domain_authority,
+        "authority_tier": authority_tier,
         "monthly_traffic": monthly_traffic,
         "traffic_low": traffic_low,
         "traffic_high": traffic_high,

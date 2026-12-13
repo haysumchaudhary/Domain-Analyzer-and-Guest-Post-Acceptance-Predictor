@@ -136,10 +136,12 @@ export interface WebsiteEvalResponse {
   detected_niche: string;
   http_status: number;
   html_reachable: boolean;
+  domain_authority: number;
+  domain_authority_source: string;
   domain_rating: number;
+  domain_rating_source: string;
   calibrated_authority_score: number;
   authority_tier: string;
-  domain_rating_source: string;
   monthly_traffic: number;
   traffic_low: number;
   traffic_high: number;

@@ -251,7 +251,7 @@ export default function WebsiteEvaluator({
                 </span>
               </div>
               <p className="mt-0.5 truncate text-[11px] text-zinc-500">
-                {activeWebsite.site_title} · {activeWebsite.domain_rating_source}
+                {activeWebsite.site_title} · {activeWebsite.domain_authority_source}
               </p>
             </div>
 
@@ -265,11 +265,26 @@ export default function WebsiteEvaluator({
             </button>
           </div>
 
-          {/* 6 Calibrated Zero-Key Telemetry Cards */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Top 3 Core Zero-Key Metrics: Domain Authority, Domain Rating, Est. Monthly Traffic */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-2xl bg-[#F5F5F7] p-4">
               <div className="text-[11px] font-medium text-zinc-500">
-                Domain Rating
+                Domain Authority (DA)
+              </div>
+              <div className="mt-1 flex items-baseline gap-1">
+                <span className="text-3xl font-black text-[#0D0D10]">
+                  {activeWebsite.domain_authority}
+                </span>
+                <span className="text-xs font-semibold text-zinc-400">/100</span>
+              </div>
+              <span className="mt-2 inline-block rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                {activeWebsite.domain_authority_source}
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-[#F5F5F7] p-4">
+              <div className="text-[11px] font-medium text-zinc-500">
+                Domain Rating (DR)
               </div>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="text-3xl font-black text-[#0D0D10]">
@@ -300,7 +315,10 @@ export default function WebsiteEvaluator({
                 {activeWebsite.monthly_traffic_source}
               </span>
             </div>
+          </div>
 
+          {/* 4 Open Telemetry Evidence Cards */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="rounded-2xl bg-[#F5F5F7] p-4">
               <div className="text-[11px] font-medium text-zinc-500">
                 Indexed Pages (Sitemap)

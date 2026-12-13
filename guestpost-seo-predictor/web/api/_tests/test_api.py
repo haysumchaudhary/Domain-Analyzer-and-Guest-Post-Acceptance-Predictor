@@ -205,10 +205,12 @@ def test_api_evaluate_website_open_telemetry(
     assert res.status_code == 200
     body = res.json()
     assert body["domain"] == "example.com"
+    assert 0 <= body["domain_authority"] <= 100
     assert 0 <= body["domain_rating"] <= 100
-    assert body["calibrated_authority_score"] == body["domain_rating"]
+    assert body["calibrated_authority_score"] == body["domain_authority"]
     assert body["monthly_traffic"] > 0
     assert body["traffic_low"] < body["monthly_traffic"] < body["traffic_high"]
+    assert body["domain_authority_source"]
     assert "Tranco Rank" in body["domain_rating_source"]
     assert "Tranco Rank" in body["monthly_traffic_source"]
     # Exact sum of child sitemaps: 2 + 1 = 3 (no fake multipliers!)
@@ -240,6 +242,7 @@ def test_api_evaluate_website_open_telemetry(
     )
     assert ov_res.status_code == 200
     ov_body = ov_res.json()
+    assert ov_body["domain_authority"] == 68
     assert ov_body["domain_rating"] == 70
     assert ov_body["monthly_traffic"] == 185000
     assert "Editor Verified Input" in ov_body["domain_rating_source"]
